@@ -1,0 +1,52 @@
+{
+  "name": "monitoria-local-amqp-broker",
+  "modelVersion": "8.0",
+  "authenticationproviders": [
+    {
+      "name": "plain",
+      "type": "Plain",
+      "secureOnlyMechanisms": [],
+      "users": [
+        {
+          "name": "guest",
+          "type": "managed",
+          "password": "guest"
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "name": "AMQP",
+      "port": "${qpid.amqp_port}",
+      "authenticationProvider": "plain",
+      "protocols": [
+        "AMQP_0_9_1"
+      ],
+      "virtualhostaliases": [
+        {
+          "name": "rootSlashAlias",
+          "type": "patternMatchingAlias",
+          "pattern": "^/$",
+          "virtualHostNodeName": "default"
+        },
+        {
+          "name": "nameAlias",
+          "type": "nameAlias"
+        },
+        {
+          "name": "defaultAlias",
+          "type": "defaultAlias"
+        }
+      ]
+    }
+  ],
+  "virtualhostnodes": [
+    {
+      "name": "default",
+      "type": "JSON",
+      "defaultVirtualHostNode": "true",
+      "virtualHostInitialConfiguration": "{\"type\": \"DERBY\"}"
+    }
+  ]
+}
