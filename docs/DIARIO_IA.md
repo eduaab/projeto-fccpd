@@ -1,6 +1,6 @@
 # Diário de Uso de IA — FCCPD Parte 2
 
-Este documento registra como a Inteligência Artificial (Antigravity / Gemini) foi utilizada no desenvolvimento da **Parte 2**, quais decisões arquiteturais foram debatidas e ajustadas, quais problemas reais apareceram na execução e onde está cada responsabilidade no código para que toda a equipe domine cada linha implementada.
+Este documento registra como as ferramentas de Inteligência Artificial (Antigravity / Gemini e Claude) foram utilizadas no desenvolvimento da **Parte 2**, quais decisões arquiteturais foram debatidas e ajustadas, quais problemas reais apareceram na execução e onde está cada responsabilidade no código para que toda a equipe domine cada linha implementada.
 
 ---
 
@@ -61,3 +61,53 @@ Durante a implementação e os testes de carga reais, enfrentamos 5 problemas co
 - **Analytics e Paralelismo (`analytics-service`)**:
   - `AnalyticsConsumer.java`: mantém `estatisticas_disciplina` de forma eventualmente consistente e idempotente.
   - `OtimizacaoGradeEngine.java`: algoritmo paralelo (`ExecutorService` fixo, chunks independentes sem lock, SHA-256 por worker thread) + redução serial canônica e validação de igualdade de checksums.
+
+---
+
+## 4. Prompts Relevantes e Decisões (Sugestões Aceitas e Rejeitadas)
+
+Na reta final usamos o **Claude** como revisor independente: ele recebeu a rubrica e o enunciado, leu o código e avaliou item por item; depois pedimos melhorias no painel. O **Antigravity** revisou as mudanças feitas pelo Claude. Abaixo, os prompts principais e o que fizemos com cada sugestão.
+
+### 4.1 Revisão contra a rubrica (Claude)
+**Prompt:** *"faça a correção do projeto de acordo com o que foi pedido, veja se atende tudo"* (com a rubrica e o enunciado da Entrega 2 anexados).
+
+| Sugestão | Decisão | Justificativa |
+| :--- | :--- | :--- |
+| O repositório só tinha o "Initial commit": todo o código estava fora do Git | **Aceita** | Sem isso o link entregue estaria vazio. Fizemos commits separados por serviço. |
+| O `.gitignore` ignorava `*.log`, o que deixava de fora `docs/logs/`, citado no README como evidência | **Aceita** | Liberamos `!docs/logs/*.log` e passamos a ignorar o `derby.log` da raiz. |
+| O `DIARIO_IA.md` não tinha prompts nem sugestões aceitas e rejeitadas | **Aceita** | Origem desta seção. |
+| O texto dizia "saturação em 6 threads", mas 16 threads teve o maior speedup | **Aceita** | Reescrevemos a interpretação: de 6 a 16 threads a variação fica dentro do desvio padrão. |
+| O Docker Compose nunca foi executado, mas aparecia como "Opção A" | **Aceita** | O modo nativo virou a opção principal, com pré-requisitos; o Docker ficou como alternativa marcada como não validada. |
+| O gateway repete POST na outra réplica também em timeout e HTTP 5xx, não só em falha de conexão; se a resposta se perder, o aluno pode receber 409 de uma reserva que deu certo | **Rejeitada nesta entrega** | Mudar a lógica de failover às vésperas da apresentação traria risco ao cenário de queda, que é o principal da demonstração. O caso não causa *double booking* (o banco impede), só uma resposta enganosa ao cliente. Fica registrado como limitação conhecida. |
+| No modo nativo (`channelTransacted`), o commit AMQP acontece depois do commit no PostgreSQL; se o broker cair exatamente entre os dois, o evento fica marcado como publicado sem ter sido entregue | **Rejeitada nesta entrega** | A janela é de milissegundos e só existe no broker local; no perfil Docker (RabbitMQ) usamos *publisher confirms*, que não têm esse problema. A correção exigiria reestruturar o relay. Fica como limitação conhecida. |
+| No analytics, `basicReject(requeue=true)` reentrega sem fim uma mensagem que sempre falha | **Rejeitada nesta entrega** | O consumidor de analytics é idempotente e não tem cenário de falha simulada; a DLQ foi priorizada no consumidor de notificações, que é o que tem falhas externas. |
+
+**Prompt:** *"é obrigatório funcionar em Docker?"* → O enunciado aceita "docker compose up **ou um script**". Mantivemos o `start-local.ps1` como forma oficial de execução.
+
+### 4.2 Painel de demonstração (Claude)
+**Prompts:** *"melhore o front também"* e, depois, *"melhore ainda mais o front, pra deixar ainda mais fácil de demonstrar pro professor tudo, mas tem que estar bem bonito e funcional"*.
+
+| Sugestão | Decisão | Justificativa |
+| :--- | :--- | :--- |
+| Trocar o painel de JSON cru por topologia ao vivo, indicadores, gráficos e registro de eventos | **Aceita** | Facilita mostrar o estado do sistema durante a apresentação. |
+| Roteiro guiado com uma etapa por requisito (0 a 7), cada uma com botão, evidência e veredito | **Aceita** | Cada item da rubrica passa a ter uma demonstração reproduzível em um clique. |
+| Disparar as rajadas pelo próprio gateway (`/gateway/demo/rajada`, virtual threads + `CountDownLatch`) | **Aceita** | O navegador limita ~6 conexões simultâneas por origem; sem isso, a "corrida de 100" não seria realmente concorrente. |
+| Endpoint que derruba o processo com `Runtime.halt(137)` (`FalhaSimuladaController`) | **Aceita, com proteção** | Simula um `kill -9` sem sair do navegador. Fica atrás da flag `app.demo.falhas-habilitadas` para poder ser desligado. |
+| Script `scripts/religar.py` para subir de volta o serviço derrubado | **Aceita** | Reaproveita os comandos do `pids.json` e acrescenta ao mesmo log, sem perder evidência. |
+
+Validação: o gateway foi compilado e testado contra réplicas simuladas (corrida de 100 → 1×201 e 99×409; com uma réplica derrubada, 30/30 reservas com 201), e todas as etapas do painel foram clicadas contra um simulador antes de rodar no sistema real.
+
+### 4.3 Revisão das mudanças do painel (Antigravity)
+| Sugestão | Decisão | Justificativa |
+| :--- | :--- | :--- |
+| A etapa 6B usava sempre os mesmos `alunoId` e acusava duplicata falsa ao ser repetida | **Aceita** | Agora cada execução gera um `alunoBase` próprio. |
+| Depois da etapa 4 (~900 eventos), o backlog podia contaminar a contagem da 6B; esperar o outbox drenar antes de medir | **Aceita parcialmente** | O Claude apontou que outbox vazio não garante fila drenada (o backlog fica no broker). O que resolveu foi validar a entrega pelos alunos daquela rodada, e não pelo total de notificações. |
+| Reduzir o padrão do benchmark ao vivo para 50 requisições × 2 repetições | **Aceita** | A demonstração fica mais rápida; o benchmark completo (100 × 3) continua no `scripts/benchmark.py`. |
+| Abrir os arquivos de log do `religar.py` com `with open(...)` | **Aceita** | Evita handles abertos no processo pai; o filho já herdou os descritores. |
+| Atualizar `DIARIO_IA.md` e `ROTEIRO_APRESENTACAO.md` com as novidades do painel | **Aceita** | Mantém a documentação fiel ao código final. |
+
+### 4.4 Como validamos o que a IA produziu
+- Todo código gerado passou por compilação (`mvnw package`) e pelos scripts `test_e2e.py`, `test_consistencia.py` e `test_tolerancia_falhas.py` antes de entrar no repositório.
+- Os números do README vêm de execuções reais (`docs/benchmark_results.json`, `docs/logs/`), não de estimativas da IA.
+- Sugestões que mexiam no caminho crítico perto da entrega foram avaliadas pelo risco e, quando rejeitadas, ficaram registradas como limitação conhecida (seção 4.1).
+

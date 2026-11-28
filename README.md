@@ -105,7 +105,8 @@ Dado um lote determinístico (controlado por `seed`) de **`8.000` alunos** e **`
 
 **Interpretação (por que ganhou e onde parou de crescer)**:
 - **Ganho expressivo até 6 threads (`4,31×`, 71,82% de eficiência)**: o particionamento estático por chunks elimina disputa por locks e falsos compartilhamentos, permitindo que os **6 núcleos físicos** do Ryzen 5 2600 executem os loops de afinidade e SHA-256 em paralelo quase linear.
-- **Saturação a partir de 6 threads (`~4,0×` a `4,65×`)**: acima de 6 threads entra o **SMT** (threads lógicas 7–12 compartilhando as mesmas unidades de execução ALU/SHA e caches L1/L2 dos 6 núcleos físicos), além da fração serial de preparação/redução (Lei de Amdahl), escalonamento de threads na JVM e concorrência com as demais JVMs/PostgreSQL no mesmo host. A eficiência cai de 71,82% (6 threads) para 29,09% (16 threads).
+- **Platô a partir de 6 threads (`~4,0×` a `4,65×`)**: acima de 6 threads entra o **SMT** (threads lógicas 7–12 compartilhando as mesmas unidades de execução ALU/SHA e caches L1/L2 dos 6 núcleos físicos), além da fração serial de preparação/redução (Lei de Amdahl), do escalonamento de threads na JVM e da concorrência com as demais JVMs/PostgreSQL no mesmo host. A eficiência cai de 71,82% (6 threads) para 29,09% (16 threads).
+- **Por que 16 threads aparece com o maior speedup (`4,65×`)**: a diferença para 6 threads (`4,31×`) é de ~15 ms e fica na mesma ordem do desvio padrão das medições (até `28 ms` com 8 threads). Ou seja, de 6 a 16 threads o ganho oscila dentro do ruído: mais threads não trazem ganho real, e a eficiência por thread despenca.
 
 ### Resultados — Experimento 2: Carga HTTP Distribuída (1 vs 2 Réplicas + Contenção)
 
@@ -187,14 +188,15 @@ Trecho real dos logs capturados durante o teste:
 
 ## 7. Como Executar o Sistema
 
-### Opção A — Docker Compose (com RabbitMQ 3.13 Management + PostgreSQL 16)
-```bash
-docker compose up --build
-```
-- **Dashboard & API Gateway**: `http://localhost:8080`
-- **RabbitMQ Management UI**: `http://localhost:15672` (usuário `guest` / senha `guest`)
+### Opção A (principal) — Modo Nativo Windows (sem Docker, Java 21 + PostgreSQL 18 + Broker AMQP local)
+Todos os logs, testes e benchmarks deste relatório foram gerados neste modo.
 
-### Opção B — Modo Nativo Windows (sem Docker, Java 21 + PostgreSQL 18 + Broker AMQP local)
+**Pré-requisitos:**
+- Windows 10/11 com PowerShell (se o script for bloqueado: `Set-ExecutionPolicy -Scope Process Bypass`)
+- Java 21 no `PATH` (o Maven é baixado pelo `mvnw`)
+- PostgreSQL 18 instalado em `C:\Program Files\PostgreSQL\18` (outro caminho: ajuste a variável `$PgBin` no início de `scripts/start-local.ps1` e `scripts/stop-local.ps1`). O script cria um cluster isolado na porta `5433`, sem mexer na instalação existente.
+- Python 3 com `pip install requests matplotlib` (para os testes e o benchmark)
+
 ```powershell
 # 1. Compilar e subir todos os 6 processos + PostgreSQL isolado na porta 5433
 .\scripts\start-local.ps1 -CleanData
@@ -211,6 +213,15 @@ python .\scripts\benchmark.py
 # 4. Encerrar todos os serviços e o PostgreSQL isolado
 .\scripts\stop-local.ps1
 ```
+
+### Opção B — Docker Compose (alternativa, não validada nesta entrega)
+O `docker-compose.yml` sobe a mesma topologia com RabbitMQ 3.13 + PostgreSQL 16. O ambiente de desenvolvimento da equipe não tinha Docker Desktop, então esse caminho não foi executado de ponta a ponta; ele fica como alternativa para outros sistemas operacionais.
+```bash
+docker compose up --build
+```
+- **Dashboard & API Gateway**: `http://localhost:8080`
+- **RabbitMQ Management UI**: `http://localhost:15672` (usuário `guest` / senha `guest`)
+- Para derrubar e religar um serviço: `docker kill monitoria-agendamento-1` / `docker start monitoria-agendamento-1`
 
 ### Roteiro de demonstração no painel
 Com o sistema no ar, abra `http://127.0.0.1:8080`. A aba **Roteiro da demonstração** tem uma etapa por requisito, cada uma com botão de execução, evidências ao vivo e veredito:
