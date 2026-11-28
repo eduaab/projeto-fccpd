@@ -1,0 +1,8 @@
+spring:
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+
+app:
+  amqp:
+    transacted: false
