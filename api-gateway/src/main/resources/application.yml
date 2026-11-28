@@ -1,0 +1,23 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  threads:
+    virtual:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+gateway:
+  agendamento-upstreams: ${AGENDAMENTO_UPSTREAMS:http://localhost:8081,http://localhost:8082}
+  notificacao-upstream: ${NOTIFICACAO_UPSTREAM:http://localhost:8083}
+  analytics-upstream: ${ANALYTICS_UPSTREAM:http://localhost:8084}
+  connect-timeout-ms: 1500
+  request-timeout-ms: 30000
+  health-check-interval-ms: 1500

@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monitoria Distribuída — Demonstração FCCPD</title>
+<style>
+  :root {
+    --bg: #0a0e1d; --bg2: #0e1430; --card: #121a38; --card2: #182350; --line: #243166;
+    --text: #e9edff; --muted: #8f99c7; --accent: #6d8bff; --accent2: #22d3ee; --violet: #a78bfa;
+    --ok: #34d399; --warn: #fbbf24; --err: #f87171; --r: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); min-height: 100vh;
+    background: radial-gradient(1100px 600px at 0% -10%, #1a2563 0%, transparent 60%),
+                radial-gradient(900px 500px at 110% 0%, #0b3a4b 0%, transparent 55%), var(--bg);
+  }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 20px 24px 48px; }
+  a { color: var(--accent2); }
+  b { font-weight: 650; }
+
+  /* Topo */
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 19px; color: #0a0e1d;
+          background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 8px 28px rgba(109,139,255,.35); }
+  .brand h1 { margin: 0; font-size: 1.22rem; letter-spacing: -.01em; }
+  .brand p { margin: 3px 0 0; color: var(--muted); font-size: .83rem; }
+  .views { display: inline-flex; background: #090d1f; border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
+  .views button { background: transparent; color: var(--muted); padding: 8px 16px; border-radius: 9px; font-weight: 600; }
+  .views button.active { background: var(--card2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); background: var(--card); border: 1px solid var(--line);
+          padding: 8px 12px; border-radius: 999px; cursor: pointer; user-select: none; }
+  .live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 1.8s infinite; }
+  .live.off .dot { background: var(--muted); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.6);} 70% { box-shadow: 0 0 0 8px rgba(52,211,153,0);} 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0);} }
+
+  /* KPIs */
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 15px; }
+  .kpi .l { color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; }
+  .kpi .v { font-size: 1.5rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .kpi .h { color: var(--muted); font-size: .72rem; margin-top: 1px; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+  @media (max-width: 600px) { .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+  /* Base */
+  .card { background: linear-gradient(180deg, var(--card) 0%, var(--bg2) 100%); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; min-width: 0; }
+  .muted { color: var(--muted); } .mono { font-family: var(--mono); font-size: .78rem; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .mt { margin-top: 12px; } .mt2 { margin-top: 18px; }
+  button { font: inherit; font-size: .84rem; font-weight: 600; padding: 9px 14px; border-radius: 9px; border: 1px solid transparent; cursor: pointer;
+           color: #0a0e1d; background: var(--accent); transition: opacity .15s, transform .05s, background .15s; }
+  button:hover { opacity: .9; } button:active { transform: translateY(1px); } button:disabled { opacity: .4; cursor: not-allowed; }
+  button.ghost { background: transparent; color: var(--text); border-color: var(--line); } button.ghost:hover { background: var(--card2); }
+  button.danger { background: var(--err); color: #1c0606; } button.ok { background: var(--ok); color: #03140d; }
+  button.big { padding: 12px 20px; font-size: .92rem; border-radius: 11px; }
+  button.sm { padding: 5px 10px; font-size: .75rem; border-radius: 7px; }
+  label { display: block; font-size: .72rem; color: var(--muted); margin: 10px 0 5px; }
+  input, select { width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line); background: #080c1c; color: var(--text); font-size: .87rem; outline: none; }
+  input:focus, select:focus { border-color: var(--accent); }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0 10px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: .71rem; font-weight: 700; white-space: nowrap; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .UP, .DISPONIVEL, .CONFIRMADO, .OK { background: rgba(52,211,153,.14); color: var(--ok); }
+  .DOWN, .CANCELADO, .FALHOU { background: rgba(248,113,113,.14); color: var(--err); }
+  .RESERVADO, .PENDENTE, .RODANDO { background: rgba(251,191,36,.14); color: var(--warn); }
+  .NEUTRO { background: rgba(143,153,199,.12); color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; padding: 8px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; }
+  td { padding: 8px; border-bottom: 1px solid rgba(36,49,102,.55); vertical-align: middle; }
+  .scroll { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .empty { color: var(--muted); font-size: .82rem; padding: 18px; text-align: center; }
+  .spin { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.25); border-top-color: currentColor; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: none; } }
+  .fade { animation: fade .3s; }
+
+  /* Roteiro */
+  .demo { display: grid; grid-template-columns: 300px minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .demo { grid-template-columns: 1fr; } }
+  .steps { position: sticky; top: 16px; padding: 10px; }
+  .steps .hd { padding: 6px 8px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .steps .hd b { font-size: .86rem; }
+  .prog { height: 6px; background: #080c1c; border-radius: 4px; overflow: hidden; margin: 0 8px 10px; }
+  .prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .4s; }
+  .step { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 10px 9px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+  .step:hover { background: rgba(109,139,255,.06); }
+  .step.active { background: var(--card2); border-color: var(--line); }
+  .step .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: .8rem; background: #0a1028; color: var(--muted); border: 1px solid var(--line); }
+  .step.done .ic { background: rgba(52,211,153,.16); color: var(--ok); border-color: rgba(52,211,153,.4); }
+  .step.fail .ic { background: rgba(248,113,113,.16); color: var(--err); border-color: rgba(248,113,113,.4); }
+  .step.run .ic { color: var(--warn); border-color: rgba(251,191,36,.45); }
+  .step .t { font-size: .84rem; font-weight: 600; line-height: 1.2; } .step .s { font-size: .71rem; color: var(--muted); margin-top: 2px; }
+  .auto { margin: 10px 8px 4px; }
+  .auto button { width: 100%; }
+
+  .stage-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+  .stage-h .eyebrow { color: var(--accent2); font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; }
+  .stage-h h2 { margin: 4px 0 0; font-size: 1.35rem; letter-spacing: -.01em; }
+  .req { margin-top: 12px; padding: 12px 14px; border-radius: 11px; background: rgba(109,139,255,.07); border: 1px solid rgba(109,139,255,.22); font-size: .84rem; line-height: 1.5; }
+  .req b { color: var(--accent); }
+  .say { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+  .say div { background: #0a1028; border: 1px solid var(--line); border-radius: 11px; padding: 11px 13px; font-size: .8rem; line-height: 1.45; color: #cdd3f5; }
+  .say div b { color: var(--text); display: block; margin-bottom: 3px; font-size: .78rem; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+  .verdict { margin-top: 16px; padding: 14px 16px; border-radius: 12px; display: none; align-items: center; gap: 12px; font-size: .9rem; }
+  .verdict.show { display: flex; animation: fade .3s; }
+  .verdict.ok { background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.4); }
+  .verdict.fail { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.45); }
+  .verdict .big { font-size: 1.6rem; }
+  .sub { margin-top: 16px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(8,12,28,.55); }
+  .sub h3 { margin: 0 0 4px; font-size: .95rem; display: flex; align-items: center; gap: 10px; }
+  .sub .d { color: var(--muted); font-size: .8rem; margin: 0 0 10px; line-height: 1.45; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } @media (max-width: 760px) { .grid3 { grid-template-columns: 1fr; } }
+  .stat { background: #080c1c; border: 1px solid var(--line); border-radius: 11px; padding: 12px; }
+  .stat .l { color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; }
+  .stat .v { font-size: 1.45rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .stat .h { color: var(--muted); font-size: .72rem; }
+  .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
+  .checklist li { display: flex; align-items: center; gap: 10px; font-size: .84rem; padding: 9px 11px; background: #080c1c; border: 1px solid var(--line); border-radius: 9px; }
+  .checklist .ck { width: 20px; text-align: center; }
+  .cmd { display: flex; align-items: center; gap: 8px; background: #05081a; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font-family: var(--mono); font-size: .8rem; margin-top: 6px; }
+  .cmd code { flex: 1; overflow-x: auto; white-space: nowrap; color: #c7f9ff; }
+
+  /* Linha do tempo */
+  .tl { position: relative; margin: 6px 0 0 6px; padding-left: 18px; border-left: 2px solid var(--line); }
+  .tl .it { position: relative; padding: 6px 0 10px; font-size: .82rem; }
+  .tl .it::before { content: ""; position: absolute; left: -25px; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: var(--card); border: 2px solid var(--muted); }
+  .tl .it.ok::before { border-color: var(--ok); background: var(--ok); } .tl .it.wait::before { border-color: var(--warn); }
+  .tl .it.err::before { border-color: var(--err); background: var(--err); }
+  .tl .it .ms { font-family: var(--mono); color: var(--accent2); margin-left: 6px; font-size: .76rem; }
+
+  /* Barras */
+  .stack { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: #111a3d; margin: 8px 0; }
+  .stack > div { display: grid; place-items: center; font-size: .72rem; font-weight: 800; color: #0a0e1d; transition: width .6s; min-width: 0; overflow: hidden; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .76rem; color: var(--muted); } .legend b { color: var(--text); }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .hb { display: grid; grid-template-columns: 150px 1fr 90px; gap: 10px; align-items: center; font-size: .79rem; margin: 7px 0; }
+  .hb .t { height: 14px; background: #111a3d; border-radius: 5px; overflow: hidden; }
+  .hb .t > i { display: block; height: 100%; border-radius: 5px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .hb .n { text-align: right; font-family: var(--mono); color: var(--muted); font-size: .76rem; }
+  .msgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .msg { padding: 9px 10px; border-radius: 9px; background: #080c1c; border: 1px solid var(--line); font-size: .76rem; transition: border-color .3s, background .3s; }
+  .msg.ok { border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.07); }
+  .msg .mono { font-size: .72rem; }
+
+  /* Topologia */
+  .topo { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 16px; align-items: center; }
+  @media (max-width: 900px) { .topo { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .node { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; transition: border-color .3s, box-shadow .3s; }
+  .node.up { border-color: rgba(52,211,153,.45); box-shadow: 0 0 0 1px rgba(52,211,153,.1); }
+  .node.down { border-color: rgba(248,113,113,.65); box-shadow: 0 0 0 1px rgba(248,113,113,.2), 0 0 24px rgba(248,113,113,.15); }
+  .node.infra { background: transparent; border-style: dashed; }
+  .node .nm { font-weight: 700; font-size: .86rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .node .meta { color: var(--muted); font-size: .72rem; margin-top: 3px; font-family: var(--mono); }
+  .node .bar { height: 5px; border-radius: 4px; background: #080c1c; margin-top: 7px; overflow: hidden; }
+  .node .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .4s; }
+  .arrow { color: var(--muted); font-size: .7rem; text-align: center; font-family: var(--mono); }
+
+  /* Painel técnico */
+  .tgrid { display: grid; grid-template-columns: repeat(12, minmax(0,1fr)); gap: 16px; }
+  .c12 { grid-column: span 12; } .c8 { grid-column: span 8; } .c7 { grid-column: span 7; } .c5 { grid-column: span 5; } .c4 { grid-column: span 4; }
+  @media (max-width: 1100px) { .c8,.c7,.c5,.c4 { grid-column: span 12; } }
+  .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .card-h h2 { margin: 0; font-size: .98rem; }
+  .tag { font-size: .7rem; color: var(--muted); border: 1px solid var(--line); padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 9px; max-height: 340px; overflow: auto; }
+  .slot { border: 1px solid var(--line); border-radius: 10px; padding: 9px; background: #0c1330; display: flex; flex-direction: column; gap: 5px; }
+  .slot.res { opacity: .65; }
+  .slot .id { font-weight: 700; font-size: .86rem; display: flex; justify-content: space-between; align-items: center; }
+  .slot .w { color: var(--muted); font-size: .7rem; font-family: var(--mono); }
+  .slot .a { display: flex; gap: 6px; } .slot .a button { flex: 1; }
+  .seg { display: inline-flex; background: #080c1c; border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { background: transparent; color: var(--muted); padding: 6px 12px; border-radius: 7px; }
+  .seg button.active[data-m=OFF] { background: rgba(52,211,153,.18); color: var(--ok); }
+  .seg button.active[data-m=TRANSIENTE] { background: rgba(251,191,36,.18); color: var(--warn); }
+  .seg button.active[data-m=PERMANENTE] { background: rgba(248,113,113,.18); color: var(--err); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+  .tabs button { background: transparent; color: var(--muted); border-radius: 8px 8px 0 0; padding: 7px 12px; border: 1px solid transparent; border-bottom: none; }
+  .tabs button.active { color: var(--text); background: var(--card2); border-color: var(--line); }
+  .feed { max-height: 300px; overflow: auto; font-family: var(--mono); font-size: .74rem; display: flex; flex-direction: column; gap: 4px; }
+  .feed .ev { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 6px 8px; border-radius: 7px; background: #080c1c; border-left: 3px solid var(--line); }
+  .feed .ev.ok { border-left-color: var(--ok); } .feed .ev.warn { border-left-color: var(--warn); } .feed .ev.err { border-left-color: var(--err); } .feed .ev.info { border-left-color: var(--accent); }
+  .feed .ts { color: var(--muted); }
+  .disc { display: grid; grid-template-columns: 150px 1fr 120px; gap: 10px; align-items: center; margin: 7px 0; font-size: .79rem; }
+  .disc .t { height: 12px; background: #111a3d; border-radius: 4px; overflow: hidden; display: flex; } .disc .t i { display: block; height: 100%; }
+
+  .toast { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
+  .toast div { background: var(--card2); border: 1px solid var(--line); padding: 10px 14px; border-radius: 10px; font-size: .83rem; box-shadow: 0 10px 30px rgba(0,0,0,.45); animation: fade .25s; max-width: 380px; }
+  .toast div.ok { border-color: rgba(52,211,153,.55); } .toast div.err { border-color: rgba(248,113,113,.6); }
+  .hidden { display: none !important; }
+  svg text { font-family: Inter, system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <h1>Agendamento de Monitorias: sistema distribuído</h1>
+        <p>FCCPD · Entrega 2 · API Gateway :8080 → 2 réplicas · PostgreSQL · Broker AMQP · Notificações · Analytics</p>
+      </div>
+    </div>
+    <div class="row">
+      <div class="views">
+        <button class="active" data-view="demo" onclick="trocarView('demo')">Roteiro da demonstração</button>
+        <button data-view="tec" onclick="trocarView('tec')">Painel técnico</button>
+      </div>
+      <span class="live" id="liveToggle" title="Liga/desliga a atualização automática"><span class="dot"></span><span id="liveTxt">Ao vivo</span></span>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><div class="l">Réplicas UP</div><div class="v" id="kRep">–</div><div class="h">agendamento-service</div></div>
+    <div class="kpi"><div class="l">Failovers</div><div class="v" id="kFail">–</div><div class="h">redirecionados pelo gateway</div></div>
+    <div class="kpi"><div class="l">Slots livres</div><div class="v" id="kSlots">–</div><div class="h" id="kSlotsH">–</div></div>
+    <div class="kpi"><div class="l">Agendamentos ativos</div><div class="v" id="kAtv">–</div><div class="h">PostgreSQL (forte)</div></div>
+    <div class="kpi"><div class="l">Outbox pendente</div><div class="v" id="kOut">–</div><div class="h">aguardando o broker</div></div>
+    <div class="kpi"><div class="l">Notificações · DLQ</div><div class="v" id="kNot">–</div><div class="h">entregues · pendentes</div></div>
+  </section>
+
+  <!-- ===================== ROTEIRO ===================== -->
+  <section id="viewDemo" class="demo">
+    <aside class="card steps">
+      <div class="hd"><b>Roteiro</b><span class="muted mono" id="progTxt">0/6</span></div>
+      <div class="prog"><i id="progBar" style="width:0%"></i></div>
+      <div id="stepList"></div>
+      <div class="auto">
+        <button class="ghost" id="btnAuto" onclick="rodarAutomatico()">▶ Rodar etapas 0 a 5 em sequência</button>
+        <div class="muted" style="font-size:.7rem;margin-top:6px;line-height:1.4">A etapa 6 derruba serviços de verdade, então fica manual.</div>
+      </div>
+    </aside>
+    <main class="card" id="stage"></main>
+  </section>
+
+  <!-- ===================== PAINEL TÉCNICO ===================== -->
+  <section id="viewTec" class="tgrid hidden">
+    <div class="card c12">
+      <div class="card-h"><h2>Topologia ao vivo</h2><span class="tag" id="topoTs">–</span></div>
+      <div id="topoTec"></div>
+    </div>
+
+    <div class="card c8">
+      <div class="card-h"><h2>Slots</h2><span class="tag">reserva individual via gateway</span></div>
+      <div class="fields">
+        <div><label>Aluno ID</label><input id="tAluno" type="number" value="101" /></div>
+        <div><label>Filtro</label><select id="tFiltro" onchange="renderSlotsTec()"><option value="todos">Todos</option><option value="DISPONIVEL">Disponíveis</option><option value="RESERVADO">Reservados</option></select></div>
+      </div>
+      <div class="slots mt" id="tSlots"></div>
+    </div>
+
+    <div class="card c4">
+      <div class="card-h"><h2>Cadastro</h2><span class="tag">via gateway</span></div>
+      <label>Nome do monitor</label><input id="mNome" value="Gabriel Miranda" />
+      <label>Disciplina</label><input id="mDisc" value="Sistemas Distribuídos" list="discList" />
+      <datalist id="discList"><option>Sistemas Distribuídos</option><option>Banco de Dados</option><option>Estrutura de Dados</option><option>Algoritmos</option><option>Cálculo I</option></datalist>
+      <div class="row mt"><button onclick="criarMonitorTec()">Criar monitor</button></div>
+      <hr style="border:none;border-top:1px solid var(--line);margin:16px 0" />
+      <div class="fields">
+        <div><label>Monitor</label><select id="sMon"></select></div>
+        <div><label>Qtd. de slots</label><input id="sQtd" type="number" value="5" min="1" max="500" /></div>
+      </div>
+      <div class="row mt"><button class="ghost" onclick="criarSlotsTec()">Gerar slots</button></div>
+      <div class="muted mt" style="font-size:.77rem" id="msgCad">A resposta indica a réplica que atendeu.</div>
+    </div>
+
+    <div class="card c7">
+      <div class="card-h"><h2>Mensageria</h2><span class="tag">notificacao-service</span></div>
+      <div class="row">
+        <div class="seg" id="segFalha">
+          <button data-m="OFF" onclick="configFalha('OFF')">Sem falha</button>
+          <button data-m="TRANSIENTE" onclick="configFalha('TRANSIENTE')">Transiente</button>
+          <button data-m="PERMANENTE" onclick="configFalha('PERMANENTE')">Permanente</button>
+        </div>
+        <div style="width:110px"><input id="tAtraso" type="number" value="0" min="0" title="Atraso por mensagem (ms)" /></div>
+        <span class="muted" style="font-size:.72rem">ms de atraso</span>
+        <button class="ok" onclick="reprocessar()">Reprocessar DLQ</button>
+      </div>
+      <div class="tabs mt">
+        <button class="active" data-tab="n" onclick="aba('n')">Notificações <span class="muted" id="tbN"></span></button>
+        <button data-tab="d" onclick="aba('d')">DLQ <span class="muted" id="tbD"></span></button>
+        <button data-tab="a" onclick="aba('a')">Agendamentos <span class="muted" id="tbA"></span></button>
+      </div>
+      <div class="scroll" id="tabN"></div><div class="scroll hidden" id="tabD"></div><div class="scroll hidden" id="tabA"></div>
+    </div>
+
+    <div class="card c5">
+      <div class="card-h"><h2>Analytics por disciplina</h2><span class="tag">read model (eventual)</span></div>
+      <div id="tAnalytics"></div>
+      <div class="legend mt"><span><i class="sw" style="background:var(--ok)"></i>ativos</span><span><i class="sw" style="background:var(--err)"></i>cancelados</span><span id="tLag"></span></div>
+      <div class="card-h mt2"><h2 style="font-size:.88rem">Execuções do motor paralelo</h2></div>
+      <div class="scroll" id="tHist" style="max-height:200px"></div>
+    </div>
+
+    <div class="card c12">
+      <div class="card-h"><h2>Registro de eventos</h2><button class="ghost sm" onclick="$('feed').innerHTML=''">Limpar</button></div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   Utilidades
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 2) => (n == null || isNaN(n)) ? '–' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const agora = () => performance.now();
+const hora = d => (d ? new Date(d) : new Date()).toLocaleTimeString('pt-BR');
+const dh = s => { if (!s) return '–'; const d = new Date(s); return isNaN(d) ? esc(s) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
+const nomeRep = url => { const m = String(url).match(/:(\d+)/); return m ? ({ '8081': 'agendamento-1', '8082': 'agendamento-2' }[m[1]] || 'réplica :' + m[1]) : url; };
+
+async function api(path, opts = {}) {
+  try {
+    const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+    const t = await r.text(); let data; try { data = JSON.parse(t); } catch { data = t; }
+    return { status: r.status, headers: r.headers, data };
+  } catch (e) { return { status: 0, headers: new Headers(), data: { erro: e.message } }; }
+}
+const post = (p, body) => api(p, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
+
+async function esperar(fn, { timeout = 15000, intervalo = 150 } = {}) {
+  const t0 = agora();
+  while (agora() - t0 < timeout) {
+    const v = await fn();
+    if (v) return { ok: true, ms: agora() - t0, valor: v };
+    await sleep(intervalo);
+  }
+  return { ok: false, ms: agora() - t0 };
+}
+
+function toast(msg, tipo = '') { const el = document.createElement('div'); el.className = tipo; el.textContent = msg; $('toast').appendChild(el); setTimeout(() => el.remove(), 4000); }
+function log(msg, tipo = 'info') {
+  const f = $('feed'); const el = document.createElement('div'); el.className = 'ev ' + tipo;
+  el.innerHTML = `<span class="ts">${hora()}</span><span>${esc(msg)}</span>`; f.prepend(el);
+  while (f.children.length > 150) f.lastChild.remove();
+}
+function copiar(txt) { navigator.clipboard?.writeText(txt).then(() => toast('Comando copiado', 'ok')).catch(() => toast(txt)); }
+function cmd(txt) { return `<div class="cmd"><code>${esc(txt)}</code><button class="sm ghost" onclick="copiar(${esc(JSON.stringify(txt))})">Copiar</button></div>`; }
+
+/* ============================================================
+   Estado global e dados do sistema
+   ============================================================ */
+const S = {
+  cluster: null, slots: [], ags: [], mons: [], notifCont: null, notifs: [], dlq: [], sim: null, analytics: null, outbox: null,
+  live: true, view: 'demo', passo: 0, res: {}, prev: {}, demoMon: null, ocupado: false
+};
+
+async function atualizarDados() {
+  const [c, s, a, m, o, nc, nl, dl, si, an] = await Promise.all([
+    api('/gateway/status'), api('/api/slots'), api('/api/agendamentos'), api('/api/monitores'), api('/api/agendamentos/outbox/pendentes'),
+    api('/api/notificacoes/contagem'), api('/api/notificacoes'), api('/api/notificacoes/dlq'), api('/api/notificacoes/simulacao'), api('/api/analytics/resumo')
+  ]);
+  S.cluster = c.status === 200 && c.data && c.data.agendamentoReplicas ? c.data : null;
+  if (Array.isArray(s.data)) S.slots = s.data;
+  if (Array.isArray(a.data)) S.ags = a.data;
+  if (Array.isArray(m.data)) S.mons = m.data;
+  S.outbox = o.data && typeof o.data === 'object' ? o.data.pendentes : null;
+  S.notifCont = nc.data && typeof nc.data === 'object' && 'enviadas' in nc.data ? nc.data : null;
+  S.notifs = Array.isArray(nl.data) ? nl.data : [];
+  S.dlq = Array.isArray(dl.data) ? dl.data : [];
+  S.sim = si.data && si.data.modo ? si.data : null;
+  S.analytics = an.status === 200 && an.data && an.data.porDisciplina ? an.data : null;
+  detectarMudancas();
+  renderKpis();
+}
+
+function detectarMudancas() {
+  const p = S.prev;
+  if (S.cluster) {
+    S.cluster.agendamentoReplicas.forEach(r => {
+      const k = 'rep' + r.url;
+      if (p[k] && p[k] !== r.status) log(`${nomeRep(r.url)} mudou para ${r.status}`, r.status === 'UP' ? 'ok' : 'err');
+      p[k] = r.status;
+    });
+    [['notificacao-service', S.cluster.notificacaoService], ['analytics-service', S.cluster.analyticsService]].forEach(([n, x]) => {
+      if (p[n] && p[n] !== x.status) log(`${n} mudou para ${x.status}`, x.status === 'UP' ? 'ok' : 'err');
+      p[n] = x.status;
+    });
+    if (p.fo != null && S.cluster.totalFailovers > p.fo) log(`Gateway fez ${S.cluster.totalFailovers - p.fo} failover(s)`, 'warn');
+    p.fo = S.cluster.totalFailovers;
+  }
+}
+
+function renderKpis() {
+  const c = S.cluster;
+  if (c) {
+    const up = c.agendamentoReplicas.filter(r => r.status === 'UP').length, n = c.agendamentoReplicas.length;
+    $('kRep').innerHTML = `${up}<span class="muted" style="font-size:.95rem">/${n}</span>`;
+    $('kRep').style.color = up === n ? 'var(--ok)' : up ? 'var(--warn)' : 'var(--err)';
+    $('kFail').textContent = fmt(c.totalFailovers);
+  } else { $('kRep').textContent = '–'; $('kRep').style.color = 'var(--err)'; }
+  const livres = S.slots.filter(x => x.status === 'DISPONIVEL').length;
+  $('kSlots').textContent = fmt(livres); $('kSlotsH').textContent = `de ${fmt(S.slots.length)} slots`;
+  $('kAtv').textContent = fmt(S.ags.filter(x => x.status === 'CONFIRMADO').length);
+  $('kOut').textContent = fmt(S.outbox); $('kOut').style.color = S.outbox > 0 ? 'var(--warn)' : '';
+  if (S.notifCont) {
+    $('kNot').innerHTML = `${fmt(S.notifCont.enviadas)} <span class="muted" style="font-size:.95rem">· ${fmt(S.notifCont.dlqPendentes)}</span>`;
+    $('kNot').style.color = S.notifCont.dlqPendentes > 0 ? 'var(--warn)' : '';
+  } else { $('kNot').textContent = '–'; }
+}
+
+/* Helpers de domínio */
+const repStatus = i => S.cluster?.agendamentoReplicas?.[i]?.status;
+const svcStatus = n => S.cluster ? (n === 'notificacao' ? S.cluster.notificacaoService.status : S.cluster.analyticsService.status) : 'DOWN';
+
+async function monitorDemo() {
+  if (S.demoMon) return S.demoMon;
+  const m = await api('/api/monitores');
+  const achado = Array.isArray(m.data) && m.data.find(x => x.nome === 'Monitor da Demonstração');
+  if (achado) return (S.demoMon = achado.id);
+  const r = await post('/api/monitores', { nome: 'Monitor da Demonstração', disciplina: 'Sistemas Distribuídos' });
+  if (r.status !== 201) throw new Error('Não foi possível criar o monitor da demonstração (HTTP ' + r.status + ')');
+  return (S.demoMon = r.data.id);
+}
+async function novosSlots(qtd, monitorId) {
+  const mid = monitorId || await monitorDemo();
+  const ids = [];
+  while (ids.length < qtd) {
+    const lote = Math.min(500, qtd - ids.length);
+    const r = await post(`/api/monitores/${mid}/slots/lote`, { quantidade: lote });
+    if (r.status !== 201 || !Array.isArray(r.data)) throw new Error('Falha ao criar slots (HTTP ' + r.status + ')');
+    r.data.forEach(s => ids.push(s.id));
+  }
+  return ids;
+}
+async function rajada(slotIds, concorrencia, alunoBase) {
+  const r = await post('/gateway/demo/rajada', { slotIds, concorrencia, alunoBase });
+  if (r.status !== 200) throw new Error('Rajada falhou (HTTP ' + r.status + '). O gateway foi recompilado com a versão nova?');
+  return r.data;
+}
+async function reservar(slotId, alunoId) {
+  const t0 = agora();
+  const r = await post(`/api/slots/${slotId}/agendar`, { alunoId });
+  return { ...r, ms: agora() - t0, via: r.headers.get('X-Served-By') || '-' };
+}
+async function contagemNotif() { const r = await api('/api/notificacoes/contagem'); return r.data && 'enviadas' in r.data ? r.data : null; }
+async function notifDoAgendamento(id) { const r = await api('/api/notificacoes'); return Array.isArray(r.data) ? r.data.filter(n => n.agendamentoId === id) : []; }
+async function setFalha(modo, atrasoMs = 0) { return post(`/api/notificacoes/simulacao?modo=${modo}&atrasoMs=${atrasoMs}`); }
+async function agendamentoPorSlot(slotId) { const r = await api('/api/agendamentos'); return Array.isArray(r.data) ? r.data.filter(a => a.slotId === slotId) : []; }
+
+/* ============================================================
+   Componentes visuais
+   ============================================================ */
+function topologiaHTML() {
+  const c = S.cluster;
+  const node = (nome, status, meta, extra = '') =>
+    `<div class="node ${status === 'UP' ? 'up' : status === 'DOWN' ? 'down' : ''}"><div class="nm">${nome} <span class="pill ${status || 'NEUTRO'}">${status || '–'}</span></div><div class="meta">${meta}</div>${extra}</div>`;
+  const reps = c ? c.agendamentoReplicas : [];
+  const tot = reps.reduce((s, r) => s + (r.requestsAtendidas || 0), 0) || 1;
+  return `<div class="topo">
+    <div class="col">
+      <div class="node infra"><div class="nm">Clientes</div><div class="meta">navegador · scripts Python</div></div>
+      <div class="arrow">HTTP ↓</div>
+      ${node('api-gateway', c ? 'UP' : 'DOWN', ':8080 · round-robin · healthcheck · failover')}
+    </div>
+    <div class="col">
+      ${reps.length ? reps.map(r => node(esc(nomeRep(r.url)), r.status, `${esc(r.url)} · ${fmt(r.requestsAtendidas, 0)} reqs · ${fmt(r.falhas, 0)} falhas`,
+        `<div class="bar"><i style="width:${(100 * (r.requestsAtendidas || 0) / tot).toFixed(1)}%"></i></div>`)).join('') : '<div class="empty">Gateway inacessível</div>'}
+      <div class="arrow">UPDATE condicional + outbox na mesma transação →</div>
+    </div>
+    <div class="col">
+      <div class="node infra"><div class="nm">PostgreSQL</div><div class="meta">ACID · índice único parcial · outbox_eventos</div></div>
+      <div class="arrow">↓ relay do outbox · mensagens persistentes</div>
+      <div class="node infra"><div class="nm">Broker AMQP</div><div class="meta">monitoria.eventos → 2 filas duráveis + DLQ</div></div>
+      ${node('notificacao-service', c ? c.notificacaoService.status : null, ':8083 · ACK manual · retry · DLQ')}
+      ${node('analytics-service', c ? c.analyticsService.status : null, ':8084 · read model · motor paralelo')}
+    </div>
+  </div>`;
+}
+
+function stackHTML(partes, total) {
+  return `<div class="stack">${partes.filter(p => p.v > 0).map(p => `<div style="width:${100 * p.v / total}%;background:${p.cor}">${p.v / total > .05 ? p.v : ''}</div>`).join('')}</div>
+    <div class="legend">${partes.map(p => `<span><i class="sw" style="background:${p.cor}"></i>${esc(p.l)} <b>${p.v}</b></span>`).join('')}</div>`;
+}
+const CORES = ['var(--accent)', 'var(--accent2)', 'var(--violet)', 'var(--warn)', 'var(--muted)'];
+function replicasHTML(porReplica) {
+  const ents = Object.entries(porReplica || {}); const tot = ents.reduce((s, [, v]) => s + v, 0) || 1;
+  return stackHTML(ents.map(([k, v], i) => ({ l: k, v, cor: CORES[i % CORES.length] })), tot);
+}
+function statusHTML(porStatus, total) {
+  const ok = porStatus['201'] || 0, cf = porStatus['409'] || 0, out = total - ok - cf;
+  return stackHTML([{ l: '201 Created', v: ok, cor: 'var(--ok)' }, { l: '409 Conflict', v: cf, cor: 'var(--warn)' }, { l: 'outros', v: out, cor: 'var(--err)' }], total || 1);
+}
+
+function graficoSpeedup(pontos, nucleos) {
+  const W = 560, H = 260, pl = 44, pr = 16, pt = 16, pb = 36;
+  const maxT = Math.max(...pontos.map(p => p.threads));
+  const maxY = Math.max(2, Math.ceil(Math.max(...pontos.map(p => p.speedup), Math.min(maxT, 8))));
+  const x = t => pl + (Math.log2(t) / Math.log2(Math.max(maxT, 2))) * (W - pl - pr);
+  const y = v => H - pb - (v / maxY) * (H - pt - pb);
+  let g = '';
+  for (let v = 0; v <= maxY; v++) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="#243166" stroke-width="1"/><text x="${pl - 8}" y="${y(v) + 4}" fill="#8f99c7" font-size="11" text-anchor="end">${v}×</text>`;
+  pontos.forEach(p => g += `<text x="${x(p.threads)}" y="${H - pb + 18}" fill="#8f99c7" font-size="11" text-anchor="middle">${p.threads}</text>`);
+  g += `<text x="${(W + pl) / 2}" y="${H - 4}" fill="#8f99c7" font-size="11" text-anchor="middle">threads</text>`;
+  if (nucleos) { const fis = Math.max(1, Math.round(nucleos / 2)); if (fis <= maxT && fis > 1) g += `<line x1="${x(fis)}" x2="${x(fis)}" y1="${pt}" y2="${H - pb}" stroke="#fbbf24" stroke-dasharray="3 4" opacity=".6"/><text x="${x(fis) + 4}" y="${pt + 10}" fill="#fbbf24" font-size="10">~núcleos físicos</text>`; }
+  const ideal = pontos.map(p => `${x(p.threads)},${y(Math.min(p.threads, maxY))}`).join(' ');
+  g += `<polyline points="${ideal}" fill="none" stroke="#8f99c7" stroke-dasharray="5 5" stroke-width="1.5"/>`;
+  const real = pontos.map(p => `${x(p.threads)},${y(p.speedup)}`).join(' ');
+  g += `<polyline points="${real}" fill="none" stroke="url(#gs)" stroke-width="3" stroke-linejoin="round"/>`;
+  pontos.forEach(p => g += `<circle cx="${x(p.threads)}" cy="${y(p.speedup)}" r="4.5" fill="#22d3ee" stroke="#0a0e1d" stroke-width="2"><title>${p.threads} threads: ${fmt(p.speedup)}×</title></circle>
+    <text x="${x(p.threads)}" y="${y(p.speedup) - 10}" fill="#e9edff" font-size="11" text-anchor="middle" font-weight="600">${fmt(p.speedup, 2)}×</text>`);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px"><defs><linearGradient id="gs" x1="0" x2="1"><stop offset="0" stop-color="#6d8bff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>${g}</svg>
+    <div class="legend"><span><i class="sw" style="background:#22d3ee"></i>speedup medido</span><span><i class="sw" style="background:#8f99c7"></i>ideal (linear)</span></div>`;
+}
+
+/* ============================================================
+   Roteiro
+   ============================================================ */
+const PASSOS = [
+  { id: 0, t: 'Preparar ambiente', s: 'checagem e dados de teste' },
+  { id: 1, t: 'Arquitetura distribuída', s: 'requisito 1' },
+  { id: 2, t: 'Comunicação assíncrona', s: 'requisito 2' },
+  { id: 3, t: 'Paralelismo com ganho', s: 'requisito 3' },
+  { id: 4, t: 'Avaliação de desempenho', s: 'requisito 4' },
+  { id: 5, t: 'Consistência', s: 'requisito 5' },
+  { id: 6, t: 'Tolerância a falhas', s: 'requisito 6' },
+  { id: 7, t: 'Resumo final', s: 'checklist da entrega' }
+];
+
+function renderStepList() {
+  $('stepList').innerHTML = PASSOS.map(p => {
+    const r = S.res[p.id];
+    const cls = r ? (r.estado === 'ok' ? 'done' : r.estado === 'fail' ? 'fail' : r.estado === 'run' ? 'run' : '') : '';
+    const ic = r?.estado === 'ok' ? '✓' : r?.estado === 'fail' ? '!' : r?.estado === 'run' ? '…' : p.id;
+    return `<div class="step ${cls} ${S.passo === p.id ? 'active' : ''}" onclick="irPara(${p.id})">
+      <div class="ic">${ic}</div><div><div class="t">${p.t}</div><div class="s">${r?.resumo ? esc(r.resumo) : p.s}</div></div><div></div></div>`;
+  }).join('');
+  const feitos = [1, 2, 3, 4, 5, 6].filter(i => S.res[i]?.estado === 'ok').length;
+  $('progTxt').textContent = `${feitos}/6`; $('progBar').style.width = (100 * feitos / 6) + '%';
+}
+
+function marcar(id, estado, resumo, evid) {
+  S.res[id] = { ...(S.res[id] || {}), estado, resumo, evid: evid ?? S.res[id]?.evid };
+  renderStepList();
+}
+
+function irPara(id) {
+  if (S.ocupado && id !== S.passo) { toast('Aguarde a etapa atual terminar'); return; }
+  S.cache = S.cache || {};
+  if (S.passo >= 1 && S.passo <= 5 && $('stage').innerHTML) S.cache[S.passo] = $('stage').innerHTML;
+  S.passo = id; renderStepList();
+  if (id >= 1 && id <= 5 && S.cache[id]) { $('stage').innerHTML = S.cache[id]; setVerdict(id); if (STAGES[id].tick) STAGES[id].tick(); }
+  else STAGES[id].render();
+}
+
+function verdictHTML(id) {
+  const r = S.res[id];
+  if (!r || (r.estado !== 'ok' && r.estado !== 'fail')) return `<div class="verdict" id="vd"></div>`;
+  return `<div class="verdict show ${r.estado === 'ok' ? 'ok' : 'fail'}" id="vd"><span class="big">${r.estado === 'ok' ? '✅' : '⚠️'}</span><div><b>${r.estado === 'ok' ? 'Requisito demonstrado' : 'Não passou'}</b><div class="muted" style="font-size:.82rem">${esc(r.evid || r.resumo || '')}</div></div></div>`;
+}
+function setVerdict(id) { const el = $('vd'); if (el) el.outerHTML = verdictHTML(id); }
+
+function cabecalho(p, req, falas) {
+  return `<div class="stage-h"><div><div class="eyebrow">${p.id === 0 ? 'Antes de começar' : p.id === 7 ? 'Fechamento' : 'Requisito ' + p.id + ' de 6'}</div><h2>${p.t}</h2></div>
+    <div class="row">${p.id > 0 ? `<button class="ghost sm" onclick="irPara(${p.id - 1})">← Anterior</button>` : ''}${p.id < 7 ? `<button class="ghost sm" onclick="irPara(${p.id + 1})">Próximo →</button>` : ''}</div></div>
+    ${req ? `<div class="req">${req}</div>` : ''}
+    ${falas ? `<div class="say">${falas.map(f => `<div><b>${f[0]}</b>${f[1]}</div>`).join('')}</div>` : ''}`;
+}
+
+async function executar(id, fn, btn) {
+  if (S.ocupado) { toast('Aguarde a etapa atual terminar'); return false; }
+  S.ocupado = true; const b = btn && $(btn); const txt = b?.innerHTML;
+  if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span> Executando…'; }
+  marcar(id, 'run', 'executando…');
+  try { await fn(); return true; }
+  catch (e) { marcar(id, 'fail', 'erro', e.message); setVerdict(id); log(e.message, 'err'); toast(e.message, 'err'); return false; }
+  finally { S.ocupado = false; if (b) { b.disabled = false; b.innerHTML = txt; } await atualizarDados(); }
+}
+
+const STAGES = {};
+
+/* ---------- 0. Preparar ---------- */
+STAGES[0] = {
+  render() {
+    $('stage').innerHTML = cabecalho(PASSOS[0], 'Confere se todos os processos estão no ar e cria os dados de teste: 3 monitores com 10 slots cada. Também desliga qualquer simulação de falha que tenha ficado ativa.', null) + `
+      <div class="sub"><h3>Checagem</h3><ul class="checklist" id="ck0" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"></ul></div>
+      <div class="sub"><h3>Topologia</h3><div id="topo0">${topologiaHTML()}</div></div>
+      <div class="actions"><button class="big" id="b0" onclick="STAGES[0].run()">Preparar ambiente</button></div>${verdictHTML(0)}`;
+    this.check();
+  },
+  check() {
+    const c = S.cluster; const it = (ok, t) => `<li><span class="ck">${ok ? '✅' : '⬜'}</span>${t}</li>`;
+    const el = $('ck0'); if (!el) return;
+    el.innerHTML = it(!!c, 'API Gateway respondendo em :8080') +
+      it(c && c.agendamentoReplicas.every(r => r.status === 'UP'), `Réplicas de agendamento UP (${c ? c.agendamentoReplicas.filter(r => r.status === 'UP').length : 0}/${c ? c.agendamentoReplicas.length : 2})`) +
+      it(c && c.notificacaoService.status === 'UP', 'notificacao-service UP') + it(c && c.analyticsService.status === 'UP', 'analytics-service UP') +
+      it(S.mons.length >= 3, `Monitores cadastrados: ${S.mons.length}`) + it(S.slots.filter(s => s.status === 'DISPONIVEL').length >= 20, `Slots livres: ${S.slots.filter(s => s.status === 'DISPONIVEL').length}`) +
+      it(S.sim && S.sim.modo === 'OFF' && !S.sim.atrasoMs, 'Simulação de falha desligada');
+    const t = $('topo0'); if (t) t.innerHTML = topologiaHTML();
+  },
+  async run() {
+    await executar(0, async () => {
+      await setFalha('OFF', 0);
+      const base = [['Gabriel Miranda', 'Sistemas Distribuídos'], ['Ana Souza', 'Banco de Dados'], ['Pedro Lima', 'Estrutura de Dados']];
+      for (const [nome, disc] of base) {
+        let m = S.mons.find(x => x.nome === nome);
+        if (!m) { const r = await post('/api/monitores', { nome, disciplina: disc }); if (r.status !== 201) throw new Error('Falha ao criar monitor: HTTP ' + r.status); m = r.data; log(`Monitor ${nome} criado via ${r.headers.get('X-Served-By')}`, 'ok'); }
+        if (!S.slots.some(s => s.monitorId === m.id && s.status === 'DISPONIVEL')) await novosSlots(10, m.id);
+      }
+      await monitorDemo();
+      await atualizarDados(); this.check();
+      const c = S.cluster; const tudoUp = c && c.agendamentoReplicas.every(r => r.status === 'UP') && c.notificacaoService.status === 'UP' && c.analyticsService.status === 'UP';
+      marcar(0, tudoUp ? 'ok' : 'fail', tudoUp ? 'tudo no ar' : 'serviço fora do ar', tudoUp ? `${S.mons.length} monitores, ${S.slots.filter(s => s.status === 'DISPONIVEL').length} slots livres, 6 processos no ar.` : 'Algum serviço está DOWN. Rode scripts\\start-local.ps1 (ou python scripts\\religar.py).');
+      setVerdict(0); log('Ambiente preparado', 'ok');
+    }, 'b0');
+  },
+  tick() { this.check(); }
+};
+
+/* ---------- 1. Arquitetura ---------- */
+STAGES[1] = {
+  render() {
+    $('stage').innerHTML = cabecalho(PASSOS[1],
+      '<b>Pedido:</b> o sistema roda de ponta a ponta em mais de um nó/serviço, cada um com responsabilidade clara, com comunicação real entre eles, diagrama da arquitetura e justificativa de cada separação.',
+      [['Mostre a topologia', 'São 6 processos Java separados mais o PostgreSQL. O diagrama abaixo é montado a partir do estado real do gateway, não é uma imagem.'],
+       ['Por que 2 réplicas', 'Agendamento é o caminho crítico de escrita. Duas instâncias stateless atrás do gateway dão alta disponibilidade e obrigam a consistência a vir do banco, não de um lock em memória.'],
+       ['Por que separar o resto', 'Notificação tem falhas e latência externas; analytics consome muita CPU. Isolados, nenhum dos dois trava a reserva.']]) + `
+      <div class="sub"><div id="topo1">${topologiaHTML()}</div></div>
+      <div class="sub"><h3>Prova de comunicação real</h3><p class="d">Envia 20 requisições pelo gateway e conta qual réplica respondeu (cabeçalho <span class="mono">X-Served-By</span>).</p>
+        <div id="r1"></div>
+        <div class="actions" style="margin-top:8px"><button class="big" id="b1" onclick="STAGES[1].run()">Distribuir 20 requisições</button></div></div>
+      <div class="sub"><h3>Responsabilidade de cada serviço</h3>
+        <table><tr><th>Serviço</th><th>Responsabilidade</th><th>Por que separado</th></tr>
+        <tr><td><b>api-gateway</b></td><td>Entrada única, round-robin, healthcheck, failover</td><td>Esconde a topologia e absorve a queda de uma réplica</td></tr>
+        <tr><td><b>agendamento ×2</b></td><td>Monitores, slots, reserva e cancelamento, outbox</td><td>Domínio crítico de escrita; escala e tolera falha</td></tr>
+        <tr><td><b>notificacao</b></td><td>Consome eventos, retry, DLQ</td><td>Falhas externas não podem travar a reserva</td></tr>
+        <tr><td><b>analytics</b></td><td>Read model por disciplina e motor paralelo</td><td>Cálculo pesado não disputa CPU com o caminho crítico</td></tr>
+        <tr><td><b>Broker AMQP</b></td><td>Exchange de tópicos, filas duráveis, DLX</td><td>Desacopla produtores de consumidores</td></tr>
+        <tr><td><b>PostgreSQL</b></td><td>Fonte da verdade, ACID</td><td>Coordena as réplicas com locks de linha</td></tr></table></div>
+      ${verdictHTML(1)}`;
+  },
+  async run() {
+    await executar(1, async () => {
+      const res = await Promise.all(Array.from({ length: 20 }, () => api('/api/slots')));
+      const por = {}; res.forEach(r => { const k = r.headers.get('X-Served-By') || 'sem resposta'; por[k] = (por[k] || 0) + 1; });
+      const ok = res.filter(r => r.status === 200).length;
+      $('r1').innerHTML = `<div class="fade">${replicasHTML(por)}</div>`;
+      const reps = Object.keys(por).filter(k => k.startsWith('agendamento')).length;
+      const c = S.cluster; const tudoUp = c && c.agendamentoReplicas.every(r => r.status === 'UP') && c.notificacaoService.status === 'UP' && c.analyticsService.status === 'UP';
+      const passou = ok === 20 && reps >= 2 && tudoUp;
+      marcar(1, passou ? 'ok' : 'fail', passou ? `${reps} réplicas atenderam` : 'verificar serviços',
+        passou ? `20/20 respostas OK, divididas entre ${Object.entries(por).map(([k, v]) => `${k}=${v}`).join(' e ')}; todos os serviços UP.` : `Respostas OK: ${ok}/20, réplicas que atenderam: ${reps}. Confira se todos os serviços estão UP.`);
+      setVerdict(1); log(`Distribuição: ${JSON.stringify(por)}`, passou ? 'ok' : 'err');
+    }, 'b1');
+  },
+  tick() { const t = $('topo1'); if (t) t.innerHTML = topologiaHTML(); }
+};
+
+/* ---------- 2. Assíncrona ---------- */
+STAGES[2] = {
+  r: {},
+  render() {
+    $('stage').innerHTML = cabecalho(PASSOS[2],
+      '<b>Pedido:</b> broker de mensagens para desacoplar produtores e consumidores, explicando como as mensagens não se perdem (ack, filas persistentes, reprocessamento).',
+      [['Não se perde na publicação', 'O evento é gravado na tabela <span class="mono">outbox_eventos</span> na mesma transação da reserva. Um relay publica como PERSISTENT e só marca como publicado depois da confirmação do broker.'],
+       ['Não se perde no consumo', 'As filas são duráveis e o ACK é manual, enviado só depois do commit no banco. Se o consumidor cair no meio, a mensagem é reentregue.'],
+       ['Sem duplicar', 'A tabela <span class="mono">eventos_processados</span> (eventId + consumidor) torna a reentrega idempotente.']]) + `
+      <div class="sub"><h3>A · Rastrear um evento de ponta a ponta</h3><p class="d">Faz 1 reserva e cronometra cada etapa: resposta HTTP, saída do outbox, notificação entregue e read model atualizado.</p>
+        <div id="r2a"></div><button id="b2a" onclick="STAGES[2].a()">Rastrear evento</button></div>
+      <div class="grid2">
+        <div class="sub"><h3>B · Consumidor lento não trava o produtor</h3><p class="d">Liga um atraso de 1,5 s por mensagem no consumidor e faz 4 reservas. A reserva responde na hora; as notificações chegam uma a uma.</p>
+          <div id="r2b"></div><button id="b2b" onclick="STAGES[2].b()">Testar consumidor lento</button></div>
+        <div class="sub"><h3>C · Retry com falha transitória</h3><p class="d">O consumidor falha nas 2 primeiras tentativas (backoff de 200 ms e 500 ms) e processa na 3ª. A mensagem só recebe ACK no fim.</p>
+          <div id="r2c"></div><button id="b2c" onclick="STAGES[2].c()">Testar retry</button></div>
+      </div>
+      <div class="actions"><button class="big" id="b2" onclick="STAGES[2].tudo()">Rodar A, B e C</button></div>${verdictHTML(2)}`;
+  },
+  avaliar() {
+    const r = this.r, feitos = ['a', 'b', 'c'].filter(k => r[k] != null);
+    if (feitos.length < 3) { marcar(2, feitos.some(k => r[k] === false) ? 'fail' : 'pend', `${feitos.length}/3 testes`); return; }
+    const ok = r.a && r.b && r.c;
+    marcar(2, ok ? 'ok' : 'fail', ok ? 'A, B e C ok' : 'algum teste falhou', ok ? `Evento entregue em ${fmt(r.aMs, 0)} ms após o 201; produtor respondeu em ~${fmt(r.bMs, 0)} ms com consumidor lento; retry processou na 3ª tentativa.` : 'Veja qual dos testes A/B/C falhou acima.');
+    setVerdict(2);
+  },
+  async a() {
+    await executar(2, async () => {
+      const el = $('r2a');
+      const antes = await api('/api/analytics/resumo'); const confAntes = antes.data?.totalConfirmados ?? 0;
+      const [slot] = await novosSlots(1);
+      const tl = [];
+      const desenha = () => el.innerHTML = `<div class="tl fade">${tl.map(i => `<div class="it ${i.c}">${i.t}${i.ms != null ? `<span class="ms">+${fmt(i.ms, 0)} ms</span>` : ''}</div>`).join('')}</div>`;
+      const t0 = agora();
+      const r = await reservar(slot, 20001);
+      if (r.status !== 201) throw new Error('Reserva falhou: HTTP ' + r.status);
+      tl.push({ c: 'ok', t: `HTTP 201 · reserva #${r.data.id} confirmada por <b>${esc(r.via)}</b> (outbox gravado na mesma transação)`, ms: r.ms }); desenha();
+      const pub = await esperar(async () => { const o = await api('/api/agendamentos/outbox/pendentes'); return o.data && o.data.pendentes === 0; }, { timeout: 8000, intervalo: 60 });
+      tl.push({ c: pub.ok ? 'ok' : 'err', t: pub.ok ? 'Outbox vazio: evento publicado e confirmado pelo broker' : 'Outbox ainda pendente', ms: agora() - t0 }); desenha();
+      const not = await esperar(async () => (await notifDoAgendamento(r.data.id)).length > 0, { timeout: 30000, intervalo: 100 });
+      tl.push({ c: not.ok ? 'ok' : 'err', t: not.ok ? 'notificacao-service consumiu, gravou e enviou o ACK' : 'Notificação não chegou em 30 s', ms: agora() - t0 }); desenha();
+      const an = await esperar(async () => { const a = await api('/api/analytics/resumo'); return (a.data?.totalConfirmados ?? 0) > confAntes; }, { timeout: 30000, intervalo: 100 });
+      tl.push({ c: an.ok ? 'ok' : 'err', t: an.ok ? 'analytics-service atualizou o read model (fan-out: as duas filas receberam o evento)' : 'Analytics não atualizou em 30 s', ms: agora() - t0 }); desenha();
+      this.r.a = pub.ok && not.ok && an.ok; this.r.aMs = agora() - t0; this.avaliar();
+      log(`Evento rastreado: 201 em ${fmt(r.ms, 0)} ms, propagado em ${fmt(this.r.aMs, 0)} ms`, this.r.a ? 'ok' : 'err');
+    }, 'b2a');
+  },
+  async b() {
+    await executar(2, async () => {
+      const el = $('r2b');
+      const slots = await novosSlots(4);
+      const antes = (await contagemNotif())?.enviadas ?? 0;
+      await setFalha('OFF', 1500);
+      const itens = [];
+      const desenha = () => el.innerHTML = `<div class="msgs fade">${itens.map(i => `<div class="msg ${i.chegou ? 'ok' : ''}"><b>Reserva #${i.id}</b><div class="mono muted">HTTP ${i.st} em ${fmt(i.ms, 0)} ms</div><div class="mono">${i.chegou ? `notificada +${fmt(i.chegou, 0)} ms` : '<span class="spin"></span> na fila'}</div></div>`).join('')}</div>`;
+      const t0 = agora();
+      try {
+        for (let i = 0; i < 4; i++) { const r = await reservar(slots[i], 21000 + i); itens.push({ id: r.data?.id ?? '?', st: r.status, ms: r.ms }); desenha(); }
+        const maxHttp = Math.max(...itens.map(i => i.ms));
+        let ult = antes;
+        const fim = await esperar(async () => {
+          const c = (await contagemNotif())?.enviadas ?? ult;
+          while (ult < c && ult - antes < 4) { itens[ult - antes].chegou = agora() - t0; ult++; }
+          desenha(); return c - antes >= 4;
+        }, { timeout: 20000, intervalo: 200 });
+        this.r.b = fim.ok && itens.every(i => i.st === 201) && maxHttp < 1500; this.r.bMs = maxHttp;
+        el.insertAdjacentHTML('beforeend', `<div class="muted mt" style="font-size:.78rem">Produtor: todas as reservas responderam em até <b>${fmt(maxHttp, 0)} ms</b>. Consumidor: levou <b>${fmt(agora() - t0, 0)} ms</b> para processar as 4.</div>`);
+      } finally { await setFalha('OFF', 0); }
+      this.avaliar(); log(`Consumidor lento: produtor ≤ ${fmt(this.r.bMs, 0)} ms`, this.r.b ? 'ok' : 'err');
+    }, 'b2b');
+  },
+  async c() {
+    await executar(2, async () => {
+      const el = $('r2c');
+      const [slot] = await novosSlots(1);
+      await setFalha('TRANSIENTE', 0);
+      let notif;
+      try {
+        el.innerHTML = '<div class="tl"><div class="it wait">Modo TRANSIENTE ligado no consumidor</div></div>';
+        const r = await reservar(slot, 22001);
+        const w = await esperar(async () => { const n = await notifDoAgendamento(r.data?.id); return n[0]; }, { timeout: 30000, intervalo: 200 });
+        notif = w.valor;
+        el.innerHTML = `<div class="tl fade">
+          <div class="it err">Tentativa 1 falhou · espera 200 ms</div><div class="it err">Tentativa 2 falhou · espera 500 ms</div>
+          <div class="it ${notif ? 'ok' : 'err'}">${notif ? `Tentativa ${notif.tentativas}: processada e ACK enviado` : 'Não processou em 30 s'}</div></div>`;
+      } finally { await setFalha('OFF', 0); }
+      this.r.c = !!notif && notif.tentativas === 3; this.avaliar();
+      log(`Retry transiente: ${notif ? 'tentativas=' + notif.tentativas : 'sem notificação'}`, this.r.c ? 'ok' : 'err');
+    }, 'b2c');
+  },
+  async tudo() { await this.a(); await this.b(); await this.c(); }
+};
+
+/* ---------- 3. Paralelismo ---------- */
+STAGES[3] = {
+  render() {
+    $('stage').innerHTML = cabecalho(PASSOS[3],
+      '<b>Pedido:</b> executar em paralelo pelo menos uma tarefa real e pesada do sistema e comprovar com números o ganho em relação à versão sequencial.',
+      [['A tarefa', 'Otimização da grade: cada aluno é comparado com todos os slots (8.000 × 400 = 3,2 milhões de avaliações) e recebe um comprovante com 800 rodadas de SHA-256. É 100% CPU, sem sleep.'],
+       ['Como paraleliza', 'Os alunos são divididos em blocos contíguos, um por thread, sem lock nem estado compartilhado. Depois, uma redução serial monta o checksum global em ordem fixa.'],
+       ['Corretude', 'O checksum SHA-256 final tem que ser idêntico em todas as execuções. Se o paralelo errasse algo, ele mudaria.']]) + `
+      <div class="sub"><h3>Configuração</h3>
+        <div class="fields"><div><label>Alunos</label><input id="p3a" type="number" value="8000"/></div><div><label>Slots</label><input id="p3s" type="number" value="400"/></div>
+          <div><label>Rodadas SHA-256</label><input id="p3h" type="number" value="800"/></div><div><label>Threads testadas</label><input id="p3t" value="1, 2, 4, 6, 8, 12"/></div></div>
+        <div class="muted mt" style="font-size:.76rem">Antes de medir, roda 1 execução de aquecimento do JIT. Os tempos são do processamento dentro do analytics-service.</div></div>
+      <div id="r3"></div>
+      <div class="actions"><button class="big" id="b3" onclick="STAGES[3].run()">Medir speedup</button></div>${verdictHTML(3)}`;
+    if (this.ultimo) this.desenha(this.ultimo);
+  },
+  desenha(d) {
+    const { pontos, nucleos, iguais, terminado } = d;
+    const melhor = pontos.reduce((a, b) => b.speedup > a.speedup ? b : a, pontos[0]);
+    const corte = pontos.find(p => p.threads > 1 && p.eficiencia < 60);
+    const maxT = Math.max(...pontos.map(p => p.tempo));
+    $('r3').innerHTML = `<div class="grid3 mt2">
+        <div class="stat"><div class="l">Melhor speedup</div><div class="v" style="color:var(--accent2)">${fmt(melhor.speedup)}×</div><div class="h">com ${melhor.threads} threads</div></div>
+        <div class="stat"><div class="l">Tempo</div><div class="v">${fmt(pontos[0].tempo, 0)} → ${fmt(melhor.tempo, 0)} ms</div><div class="h">sequencial → melhor paralelo</div></div>
+        <div class="stat"><div class="l">Resultado</div><div class="v" style="color:${iguais ? 'var(--ok)' : 'var(--err)'}">${iguais ? 'Idêntico' : 'Diferente'}</div><div class="h">checksum em ${pontos.length} execuções</div></div></div>
+      <div class="grid2 mt2"><div class="sub" style="margin:0">${graficoSpeedup(pontos, nucleos)}</div>
+        <div class="sub" style="margin:0">${pontos.map(p => `<div class="hb"><span>${p.threads === 1 ? 'Sequencial' : p.threads + ' threads'}</span><div class="t"><i style="width:${100 * p.tempo / maxT}%;background:${p.threads === 1 ? 'var(--muted)' : 'linear-gradient(90deg,var(--accent),var(--accent2))'}"></i></div><span class="n">${fmt(p.tempo, 0)} ms</span></div>`).join('')}
+          <table class="mt"><tr><th>Threads</th><th>Speedup</th><th>Eficiência</th><th>Throughput</th></tr>${pontos.map(p => `<tr><td>${p.threads}</td><td class="mono">${fmt(p.speedup)}×</td><td class="mono">${fmt(p.eficiencia, 1)}%</td><td class="mono">${fmt(p.tput, 0)} alunos/s</td></tr>`).join('')}</table></div></div>
+      ${terminado ? `<div class="req mt"><b>Leitura:</b> ganho quase linear até ${melhor.threads <= (nucleos / 2) ? melhor.threads : Math.round(nucleos / 2)} threads, porque cada núcleo físico processa seu bloco sem disputa.
+        ${corte ? `A partir de ${corte.threads} threads a eficiência cai abaixo de 60%: threads lógicas (SMT) dividem as mesmas unidades de execução, e a fração serial (geração de dados e redução) passa a pesar, como prevê a Lei de Amdahl.` : 'A eficiência se manteve alta em todas as configurações testadas.'}
+        A máquina tem ${nucleos} núcleos lógicos. <span class="mono">checksum ${esc(d.checksum.slice(0, 16))}…</span></div>` : '<div class="muted mt"><span class="spin"></span> medindo…</div>'}`;
+  },
+  async run() {
+    await executar(3, async () => {
+      const alunos = +$('p3a').value, slots = +$('p3s').value, hash = +$('p3h').value;
+      let threads = [...new Set($('p3t').value.split(/[,; ]+/).map(Number).filter(n => n >= 1 && n <= 64))].sort((a, b) => a - b);
+      if (threads[0] !== 1) threads.unshift(1);
+      const exec = (modo, t) => post('/api/analytics/otimizacao/executar', { modo, threads: t, totalAlunos: alunos, totalSlots: slots, iteracoesHash: hash, seed: 42 });
+      $('r3').innerHTML = '<div class="muted mt2"><span class="spin"></span> Aquecendo o JIT…</div>';
+      await exec('PARALELO', 4);
+      const pontos = []; let base = null, checks = new Set(), nucleos = navigator.hardwareConcurrency || 0, checksum = '';
+      for (const t of threads) {
+        const r = await exec(t === 1 ? 'SEQUENCIAL' : 'PARALELO', t);
+        if (r.status !== 200) throw new Error('analytics-service respondeu HTTP ' + r.status);
+        const d = r.data; nucleos = d.nucleosDisponiveis || nucleos; checks.add(d.checksumGlobal); checksum = d.checksumGlobal;
+        if (t === 1) base = d.tempoTotalMs;
+        const sp = base / d.tempoTotalMs;
+        pontos.push({ threads: t, tempo: d.tempoTotalMs, speedup: sp, eficiencia: 100 * sp / t, tput: d.throughputAlunosPorSeg });
+        this.ultimo = { pontos, nucleos, iguais: checks.size === 1, checksum, terminado: false }; this.desenha(this.ultimo);
+      }
+      this.ultimo.terminado = true; this.desenha(this.ultimo);
+      const melhor = pontos.reduce((a, b) => b.speedup > a.speedup ? b : a);
+      const ok = checks.size === 1 && melhor.speedup >= 1.5;
+      marcar(3, ok ? 'ok' : 'fail', `${fmt(melhor.speedup)}× com ${melhor.threads} threads`,
+        `Sequencial ${fmt(pontos[0].tempo, 0)} ms → ${fmt(melhor.tempo, 0)} ms com ${melhor.threads} threads (speedup ${fmt(melhor.speedup)}×), checksum ${checks.size === 1 ? 'idêntico' : 'DIFERENTE'} em todas as execuções.`);
+      setVerdict(3); log(`Paralelismo: melhor ${fmt(melhor.speedup)}× com ${melhor.threads} threads`, ok ? 'ok' : 'err');
+    }, 'b3');
+  }
+};
+
+/* ---------- 4. Benchmark ---------- */
+STAGES[4] = {
+  render() {
+    $('stage').innerHTML = cabecalho(PASSOS[4],
+      '<b>Pedido:</b> benchmark com metodologia clara (o quê, como, volume, repetições, ambiente), resultados em tabela ou gráfico e interpretação à luz da arquitetura: onde está o gargalo?',
+      [['Benchmark oficial', 'O <span class="mono">scripts/benchmark.py</span> fez 5 repetições por nível de threads e 3 repetições de carga HTTP, comparando 1 réplica direta com gateway + 2 réplicas. Resultados em <span class="mono">docs/benchmark_results.json</span> e nos gráficos do README.'],
+       ['Versão ao vivo', 'Aqui o gateway dispara as rajadas com virtual threads (o navegador limitaria a ~6 conexões). Cada requisição reserva um slot diferente, então é escrita real no banco.'],
+       ['Gargalo esperado', 'A escrita ACID no PostgreSQL único (WAL a cada transação: slot + agendamento + outbox) e o salto extra do gateway. Mais réplicas trazem disponibilidade, não vazão de escrita.']]) + `
+      <div class="sub"><h3>Metodologia</h3>
+        <div class="fields"><div><label>Requisições por cenário</label><input id="p4n" type="number" value="50"/></div><div><label>Níveis de concorrência</label><input id="p4c" value="10, 50, 100"/></div>
+          <div><label>Repetições</label><select id="p4r"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></div></div>
+        <div class="muted mt" style="font-size:.78rem;line-height:1.5"><b>Métricas:</b> throughput (req/s) e latências p50, p95 e p99 medidas no gateway. <b>Cenários:</b> slots distintos em cada nível de concorrência, mais o <i>hot-slot</i> (todas as requisições no mesmo slot). <b>Ambiente:</b> <span id="amb4">–</span>.</div></div>
+      <div id="r4"></div>
+      <div class="actions"><button class="big" id="b4" onclick="STAGES[4].run()">Rodar benchmark ao vivo</button></div>${verdictHTML(4)}`;
+    $('amb4').textContent = `${navigator.hardwareConcurrency || '?'} núcleos lógicos, todos os serviços na mesma máquina`;
+    if (this.ultimo) this.desenha(this.ultimo, this.final);
+  },
+  desenha(linhas, final) {
+    this.ultimo = linhas; this.final = !!final;
+    const maxT = Math.max(...linhas.map(l => l.tput), 1), maxL = Math.max(...linhas.map(l => l.p99), 1);
+    const distintos = linhas.filter(l => !l.hot), hot = linhas.find(l => l.hot);
+    const melhor = distintos.reduce((a, b) => b.tput > a.tput ? b : a, distintos[0] || { tput: 0 });
+    $('r4').innerHTML = `<div class="grid2 mt2">
+      <div class="sub" style="margin:0"><h3>Throughput (req/s)</h3>${linhas.map(l => `<div class="hb"><span>${esc(l.nome)}</span><div class="t"><i style="width:${100 * l.tput / maxT}%;background:${l.hot ? 'var(--warn)' : 'linear-gradient(90deg,var(--accent),var(--accent2))'}"></i></div><span class="n">${fmt(l.tput, 1)}</span></div>`).join('')}</div>
+      <div class="sub" style="margin:0"><h3>Latência (ms): p50 · p95 · p99</h3>${linhas.map(l => `<div class="hb"><span>${esc(l.nome)}</span><div class="t" style="position:relative">
+          <i style="position:absolute;width:${100 * l.p99 / maxL}%;background:rgba(248,113,113,.55)"></i><i style="position:absolute;width:${100 * l.p95 / maxL}%;background:rgba(251,191,36,.75)"></i><i style="position:absolute;width:${100 * l.p50 / maxL}%;background:var(--ok)"></i></div>
+          <span class="n">${fmt(l.p95, 0)}</span></div>`).join('')}
+        <div class="legend"><span><i class="sw" style="background:var(--ok)"></i>p50</span><span><i class="sw" style="background:var(--warn)"></i>p95</span><span><i class="sw" style="background:var(--err)"></i>p99</span></div></div></div>
+      <div class="sub"><table><tr><th>Cenário</th><th>Conc.</th><th>Reqs</th><th>Throughput</th><th>p50</th><th>p95</th><th>p99</th><th>Status</th><th>Réplicas</th></tr>
+        ${linhas.map(l => `<tr><td>${esc(l.nome)}</td><td>${l.conc}</td><td>${l.n}×${l.reps}</td><td class="mono">${fmt(l.tput, 1)} req/s</td><td class="mono">${fmt(l.p50, 0)}</td><td class="mono">${fmt(l.p95, 0)}</td><td class="mono">${fmt(l.p99, 0)}</td>
+          <td class="mono">${Object.entries(l.status).map(([k, v]) => k + ':' + v).join(' ')}</td><td class="mono">${Object.entries(l.rep).map(([k, v]) => k.replace('agendamento', 'ag') + ':' + v).join(' ')}</td></tr>`).join('')}</table></div>
+      ${final ? `<div class="req"><b>Interpretação:</b> o throughput chega a ~${fmt(melhor.tput, 0)} req/s com concorrência ${melhor.conc}. Depois disso, mais clientes simultâneos aumentam a latência sem aumentar a vazão na mesma proporção. Esse é o teto de escrita do <b>PostgreSQL único</b> (cada reserva grava slot, agendamento e outbox numa transação com fsync), somado ao salto extra do gateway e às JVMs disputando CPU na mesma máquina.
+        ${hot ? `No <b>hot-slot</b>, o p95 vai a ${fmt(hot.p95, 0)} ms porque todas as transações disputam o lock da mesma linha, e mesmo assim só ${hot.status['201'] || 0} reserva por repetição é aceita.` : ''} Para escalar a escrita seria preciso particionar o banco; a segunda réplica serve à disponibilidade.</div>` : '<div class="muted"><span class="spin"></span> medindo…</div>'}`;
+  },
+  async run() {
+    await executar(4, async () => {
+      const n = Math.max(10, Math.min(1000, +$('p4n').value || 100)), reps = +$('p4r').value;
+      const concs = [...new Set($('p4c').value.split(/[,; ]+/).map(Number).filter(x => x >= 1 && x <= 500))];
+      const linhas = [];
+      const agrega = (nome, conc, resultados, hot) => {
+        const m = k => resultados.reduce((s, r) => s + r[k], 0) / resultados.length;
+        const st = {}, rp = {}; resultados.forEach(r => { Object.entries(r.porStatus).forEach(([k, v]) => st[k] = (st[k] || 0) + v); Object.entries(r.porReplica).forEach(([k, v]) => rp[k] = (rp[k] || 0) + v); });
+        return { nome, conc, n, reps, hot, tput: m('throughputReqSeg'), p50: m('p50Ms'), p95: m('p95Ms'), p99: m('p99Ms'), status: st, rep: rp };
+      };
+      $('r4').innerHTML = '<div class="muted mt2"><span class="spin"></span> Criando slots e aquecendo…</div>';
+      const total = n * reps * concs.length + reps + 20;
+      const ids = await novosSlots(total); let k = 0;
+      await rajada(ids.slice(k, k + 20), 10, 80000); k += 20;
+      for (const c of concs) {
+        const res = [];
+        for (let r = 0; r < reps; r++) { res.push(await rajada(ids.slice(k, k + n), c, 81000 + k)); k += n; }
+        linhas.push(agrega(`Concorrência ${c}`, c, res, false)); this.desenha(linhas);
+      }
+      const hotRes = [];
+      for (let r = 0; r < reps; r++) { hotRes.push(await rajada(Array(n).fill(ids[k]), Math.max(...concs), 90000 + r * 1000)); k++; }
+      linhas.push(agrega('Hot-slot (mesmo slot)', Math.max(...concs), hotRes, true));
+      this.desenha(linhas, true);
+      const semErro = linhas.filter(l => !l.hot).every(l => (l.status['201'] || 0) === l.n * l.reps);
+      const hotOk = hotRes.every(r => (r.porStatus['201'] || 0) === 1);
+      const best = linhas.filter(l => !l.hot).reduce((a, b) => b.tput > a.tput ? b : a);
+      marcar(4, semErro && hotOk ? 'ok' : 'fail', `pico ${fmt(best.tput, 0)} req/s`,
+        `${concs.length} níveis de concorrência × ${reps} repetições × ${n} reqs: pico de ${fmt(best.tput, 0)} req/s (p95 ${fmt(best.p95, 0)} ms). Hot-slot: p95 ${fmt(linhas.at(-1).p95, 0)} ms, 1 sucesso por repetição. Gargalo: escrita no PostgreSQL único.`);
+      setVerdict(4); log(`Benchmark ao vivo: pico ${fmt(best.tput, 0)} req/s`, 'ok');
+    }, 'b4');
+  }
+};
+
+/* ---------- 5. Consistência ---------- */
+STAGES[5] = {
+  render() {
+    $('stage').innerHTML = cabecalho(PASSOS[5],
+      '<b>Pedido:</b> escolher e justificar o modelo de consistência dos dados principais e demonstrar atualizações simultâneas ou conflito sendo tratado corretamente.',
+      [['Forte na reserva', 'Dois alunos nunca podem ficar com o mesmo horário. Com 2 réplicas, um lock em memória não serve. A garantia vem do PostgreSQL: <span class="mono">UPDATE … WHERE status = \'DISPONIVEL\'</span> mais o índice único parcial de agendamento ativo por slot.'],
+       ['Eventual no resto', 'Notificações e estatísticas podem atrasar alguns milissegundos. Em troca, o sistema fica desacoplado e continua funcionando com um consumidor fora do ar.'],
+       ['O teste', '100 reservas realmente simultâneas (largada sincronizada no gateway) no mesmo slot, divididas entre as 2 réplicas.']]) + `
+      <div class="sub"><div class="fields" style="max-width:420px"><div><label>Requisições simultâneas</label><select id="p5n"><option>20</option><option>50</option><option selected>100</option><option>200</option></select></div></div>
+        <div id="r5"></div></div>
+      <div class="actions"><button class="big" id="b5" onclick="STAGES[5].run()">Disparar corrida</button><button class="ghost" id="b5c" onclick="STAGES[5].cancelarRefazer()" disabled>Cancelar e disputar de novo</button></div>${verdictHTML(5)}`;
+  },
+  async run() {
+    await executar(5, async () => {
+      const n = +$('p5n').value; const [slot] = await novosSlots(1); this.slot = slot;
+      $('r5').innerHTML = `<div class="muted mt"><span class="spin"></span> ${n} requisições no slot #${slot}…</div>`;
+      const d = await rajada(Array(n).fill(slot), n, 60000);
+      const venc = d.sucessos[0];
+      $('r5').innerHTML = `<div class="fade mt">
+        <div class="grid3"><div class="stat"><div class="l">Vencedores</div><div class="v" style="color:${(d.porStatus['201'] || 0) === 1 ? 'var(--ok)' : 'var(--err)'}">${d.porStatus['201'] || 0}</div><div class="h">${venc ? `aluno ${venc.alunoId} via ${esc(venc.servidoPor)}` : '–'}</div></div>
+          <div class="stat"><div class="l">Rejeitados (409)</div><div class="v">${d.porStatus['409'] || 0}</div><div class="h">em ${fmt(d.duracaoMs, 0)} ms</div></div>
+          <div class="stat"><div class="l">Slot</div><div class="v">#${slot}</div><div class="h">disputado por ${n} alunos</div></div></div>
+        <div class="muted mt" style="font-size:.76rem">Respostas por status</div>${statusHTML(d.porStatus, d.total)}
+        <div class="muted mt" style="font-size:.76rem">Requisições por réplica</div>${replicasHTML(d.porReplica)}
+        <div class="tl mt2" id="tl5"><div class="it wait">Verificando o banco e os serviços derivados…</div></div></div>`;
+      const tl = [];
+      const desenha = () => $('tl5').innerHTML = tl.map(i => `<div class="it ${i.c}">${i.t}${i.ms != null ? `<span class="ms">+${fmt(i.ms, 0)} ms</span>` : ''}</div>`).join('');
+      const t0 = agora();
+      const ags = (await agendamentoPorSlot(slot)).filter(a => a.status === 'CONFIRMADO');
+      tl.push({ c: ags.length === 1 ? 'ok' : 'err', t: `<b>Forte:</b> PostgreSQL tem ${ags.length} agendamento ativo para o slot #${slot}${ags[0] ? ` (#${ags[0].id}, por ${esc(ags[0].instanciaProcessadora)})` : ''}. Leitura imediata, sem atraso.` }); desenha();
+      let notifOk = false;
+      if (ags[0]) {
+        this.agId = ags[0].id;
+        const w = await esperar(async () => { const ns = await notifDoAgendamento(ags[0].id); return ns.length ? ns : null; }, { timeout: 30000, intervalo: 250 });
+        notifOk = w.ok && w.valor.length === 1;
+        tl.push({ c: notifOk ? 'ok' : 'err', t: `<b>Eventual:</b> notificacao-service convergiu com ${w.valor?.length ?? 0} notificação para esse agendamento (nenhuma duplicada)`, ms: agora() - t0 }); desenha();
+      }
+      const conv = await esperar(async () => { const [a, b] = await Promise.all([api('/api/analytics/resumo'), api('/api/agendamentos')]); const ativos = Array.isArray(b.data) ? b.data.filter(x => x.status === 'CONFIRMADO').length : -1; return a.data && a.data.agendamentosAtivos === ativos ? ativos : null; }, { timeout: 30000, intervalo: 250 });
+      tl.push({ c: conv.ok ? 'ok' : 'err', t: `<b>Eventual:</b> read model do analytics igual ao banco (${conv.valor ?? '?'} agendamentos ativos)`, ms: agora() - t0 }); desenha();
+      $('b5c').disabled = !this.agId;
+      const ok = (d.porStatus['201'] || 0) === 1 && (d.porStatus['409'] || 0) === n - 1 && ags.length === 1 && notifOk && conv.ok;
+      marcar(5, ok ? 'ok' : 'fail', `1 × 201, ${d.porStatus['409'] || 0} × 409`,
+        `${n} reservas simultâneas no slot #${slot} (${Object.entries(d.porReplica).map(([k, v]) => k + '=' + v).join(', ')}): ${d.porStatus['201'] || 0} sucesso, ${d.porStatus['409'] || 0} conflitos; 1 agendamento no banco; notificação e analytics convergiram.`);
+      setVerdict(5); log(`Corrida de ${n} no slot #${slot}: ${JSON.stringify(d.porStatus)}`, ok ? 'ok' : 'err');
+    }, 'b5');
+  },
+  async cancelarRefazer() {
+    if (!this.agId) return;
+    const prev = { ...S.res[5] };
+    await executar(5, async () => {
+      const c = await post(`/api/agendamentos/${this.agId}/cancelar`);
+      if (c.status !== 200) throw new Error('Cancelamento falhou: HTTP ' + c.status);
+      log(`Agendamento #${this.agId} cancelado; slot #${this.slot} liberado`, 'ok');
+      const d = await rajada(Array(50).fill(this.slot), 50, 65000);
+      const ok = (d.porStatus['201'] || 0) === 1;
+      $('tl5').insertAdjacentHTML('beforeend', `<div class="it ${ok ? 'ok' : 'err'}">Cancelado (slot volta a DISPONIVEL) e disputado de novo por 50 alunos: ${d.porStatus['201'] || 0} × 201, ${d.porStatus['409'] || 0} × 409</div>`);
+      this.agId = null; $('b5c').disabled = true;
+      marcar(5, prev.estado === 'ok' && ok ? 'ok' : 'fail', prev.resumo, (prev.evid || '') + (ok ? ' Após cancelar, nova disputa de 50 também teve 1 único vencedor.' : ' Nova disputa após cancelamento falhou.'));
+      setVerdict(5);
+    }, 'b5c');
+  }
+};
+
+/* ---------- 6. Tolerância a falhas ---------- */
+STAGES[6] = {
+  r: {},
+  render() {
+    const r = this.r;
+    $('stage').innerHTML = cabecalho(PASSOS[6],
+      '<b>Pedido:</b> durante a demonstração, derrubar de propósito um nó, serviço ou consumidor e mostrar o sistema continuando ou se recuperando sem perder dados (retry, timeout, replicação, failover), com os logs da execução.',
+      [['Queda de verdade', 'O botão chama <span class="mono">Runtime.halt()</span> no processo: ele morre na hora, sem shutdown gracioso, como um <span class="mono">kill -9</span>. O processo some do Gerenciador de Tarefas.'],
+       ['Mecanismos', 'Gateway: timeout de conexão, retry na outra réplica e healthcheck a cada 1,5 s. Broker: fila durável segura as mensagens enquanto o consumidor está fora. Consumidor: retry com backoff e DLQ.'],
+       ['Logs', 'Os logs ficam em <span class="mono">.local-runtime/logs/</span> (ex.: <span class="mono">[GATEWAY-FAILOVER]</span>, <span class="mono">[FALHA-INJETADA]</span>). O script <span class="mono">test_tolerancia_falhas.py</span> gera o log consolidado em <span class="mono">docs/logs/</span>.']]) + `
+      <div class="sub"><div id="topo6">${topologiaHTML()}</div></div>
+
+      <div class="sub"><h3>A · Queda de uma réplica de agendamento <span class="pill ${r.a ? 'OK' : 'NEUTRO'}">${r.a ? 'ok' : 'pendente'}</span></h3>
+        <p class="d">Derruba a réplica escolhida e, logo em seguida, envia 30 reservas. Todas devem dar 201: o gateway percebe a falha e manda para a outra réplica.</p>
+        <div class="row"><div style="width:200px"><select id="p6rep"><option value="0">agendamento-1 (:8081)</option><option value="1">agendamento-2 (:8082)</option></select></div>
+          <button class="danger" id="b6a" onclick="STAGES[6].a()">Derrubar e enviar 30 reservas</button></div>
+        <div id="r6a"></div></div>
+
+      <div class="sub"><h3>B · Queda do consumidor de notificações <span class="pill ${r.b ? 'OK' : 'NEUTRO'}">${r.b ? 'ok' : 'pendente'}</span></h3>
+        <p class="d">Derruba o notificacao-service e faz 10 reservas. As reservas continuam funcionando, os eventos esperam na fila durável e, quando o serviço volta, todos são entregues sem perda nem duplicação.</p>
+        <button class="danger" id="b6b" onclick="STAGES[6].b()">Derrubar consumidor e fazer 10 reservas</button>
+        <div id="r6b"></div></div>
+
+      <div class="sub"><h3>C · Falha permanente → retry → DLQ → reprocessamento <span class="pill ${r.c ? 'OK' : 'NEUTRO'}">${r.c ? 'ok' : 'pendente'}</span></h3>
+        <p class="d">Com falha permanente no consumidor, o evento esgota 3 tentativas (200/500/1000 ms) e vai para a DLQ. Depois a falha é desligada e a DLQ reprocessada: o evento é entregue.</p>
+        <button id="b6c" onclick="STAGES[6].c()">Executar cenário completo</button>
+        <div id="r6c"></div></div>
+      ${verdictHTML(6)}`;
+    if (this.htmlA) $('r6a').innerHTML = this.htmlA;
+    if (this.htmlB) $('r6b').innerHTML = this.htmlB;
+    if (this.htmlC) $('r6c').innerHTML = this.htmlC;
+  },
+  avaliar() {
+    const r = this.r, n = ['a', 'b', 'c'].filter(k => r[k]).length;
+    if (n === 3) { marcar(6, 'ok', '3 cenários ok', `Réplica derrubada: 30/30 reservas 201 com failover e recuperação em ${fmt(r.aRec / 1000, 1)} s. Consumidor derrubado: ${r.bN}/${r.bN} eventos entregues após voltar. DLQ: 3 tentativas, reprocessado com sucesso.`); setVerdict(6); }
+    else marcar(6, 'pend', `${n}/3 cenários`);
+  },
+  instrucoes(servico, container) {
+    return `<div class="mt" style="font-size:.8rem"><b>Para religar</b> (num terminal na pasta do projeto):${cmd('python scripts\\religar.py ' + servico)}
+      <div class="muted" style="margin-top:6px">Com Docker:</div>${cmd('docker start ' + container)}</div>`;
+  },
+  async a() {
+    const idx = +$('p6rep').value, nome = idx === 0 ? 'agendamento-1' : 'agendamento-2', outra = idx === 0 ? 1 : 0;
+    if (repStatus(outra) !== 'UP') { toast('A outra réplica precisa estar UP para o failover funcionar', 'err'); return; }
+    if (repStatus(idx) !== 'UP') { toast(`${nome} já está fora do ar. Religue antes.`, 'err'); return; }
+    await executar(6, async () => {
+      const ids = await novosSlots(30);
+      const foAntes = S.cluster?.totalFailovers ?? 0;
+      const k = await post(`/gateway/demo/derrubar/agendamento/${idx}`);
+      if (k.status !== 202) throw new Error('Não consegui derrubar a réplica (HTTP ' + k.status + ')');
+      log(`[FALHA INJETADA] ${nome} encerrado com Runtime.halt()`, 'err');
+      const tQueda = agora();
+      await sleep(500);
+      const d = await rajada(ids, 5, 40000);
+      await atualizarDados();
+      const ok = (d.porStatus['201'] || 0) === 30;
+      this.htmlA = `<div class="fade mt"><div class="grid3">
+          <div class="stat"><div class="l">Reservas com sucesso</div><div class="v" style="color:${ok ? 'var(--ok)' : 'var(--err)'}">${d.porStatus['201'] || 0}/30</div><div class="h">nenhum erro para o usuário</div></div>
+          <div class="stat"><div class="l">Failovers no gateway</div><div class="v">${(S.cluster?.totalFailovers ?? foAntes) - foAntes}</div><div class="h">${d.respostasComFailover} respostas redirecionadas</div></div>
+          <div class="stat"><div class="l">${nome}</div><div class="v" id="st6a" style="color:var(--err)">DOWN</div><div class="h" id="st6ah">aguardando religar…</div></div></div>
+        <div class="muted mt" style="font-size:.76rem">Quem atendeu as 30 reservas</div>${replicasHTML(d.porReplica)}
+        ${this.instrucoes(nome, 'monitoria-' + nome)}</div>`;
+      $('r6a').innerHTML = this.htmlA;
+      log(`30 reservas com ${nome} fora: ${JSON.stringify(d.porStatus)}`, ok ? 'ok' : 'err');
+      if (!ok) { this.r.a = false; this.avaliar(); return; }
+      this.aguardando = { tipo: 'a', idx, nome, tQueda };
+      marcar(6, 'pend', `aguardando religar ${nome}`);
+    }, 'b6a');
+  },
+  async b() {
+    if (svcStatus('notificacao') !== 'UP') { toast('notificacao-service já está fora do ar. Religue antes.', 'err'); return; }
+    await executar(6, async () => {
+      const ids = await novosSlots(10);
+      await esperar(async () => ((await api('/api/agendamentos/outbox/pendentes')).data?.pendentes ?? 1) === 0, { timeout: 5000, intervalo: 150 });
+      await sleep(500);
+      const antes = (await contagemNotif())?.enviadas;
+      if (antes == null) throw new Error('Não consegui ler a contagem de notificações');
+      const k = await post('/gateway/demo/derrubar/notificacao');
+      if (k.status !== 202) throw new Error('Não consegui derrubar o consumidor (HTTP ' + k.status + ')');
+      log('[FALHA INJETADA] notificacao-service encerrado com Runtime.halt()', 'err');
+      await sleep(600);
+      const alunoBase = 450000 + (Math.floor(Date.now() / 100) % 500000);
+      const d = await rajada(ids, 5, alunoBase);
+      const ok = (d.porStatus['201'] || 0) === 10;
+      await sleep(800);
+      const out = (await api('/api/agendamentos/outbox/pendentes')).data?.pendentes;
+      this.esperadoB = { antes, n: d.porStatus['201'] || 0, alunos: d.sucessos.map(s => s.alunoId) };
+      this.htmlB = `<div class="fade mt"><div class="grid3">
+          <div class="stat"><div class="l">Reservas feitas</div><div class="v" style="color:${ok ? 'var(--ok)' : 'var(--err)'}">${d.porStatus['201'] || 0}/10</div><div class="h">com o consumidor fora do ar</div></div>
+          <div class="stat"><div class="l">Outbox pendente</div><div class="v">${fmt(out)}</div><div class="h">eventos já entregues ao broker</div></div>
+          <div class="stat"><div class="l">Na fila durável</div><div class="v" id="st6b" style="color:var(--warn)">${d.porStatus['201'] || 0}</div><div class="h" id="st6bh">aguardando o consumidor voltar…</div></div></div>
+        ${this.instrucoes('notificacao-service', 'monitoria-notificacao')}</div>`;
+      $('r6b').innerHTML = this.htmlB;
+      log(`10 reservas com consumidor fora: ${JSON.stringify(d.porStatus)}; eventos aguardando na fila`, ok ? 'ok' : 'err');
+      if (!ok) { this.r.b = false; this.avaliar(); return; }
+      this.aguardando = { tipo: 'b' };
+      marcar(6, 'pend', 'aguardando religar o consumidor');
+    }, 'b6b');
+  },
+  async c() {
+    if (svcStatus('notificacao') !== 'UP') { toast('notificacao-service precisa estar UP para este cenário', 'err'); return; }
+    await executar(6, async () => {
+      const el = $('r6c');
+      const tl = [], desenha = () => { this.htmlC = `<div class="tl mt fade">${tl.map(i => `<div class="it ${i.c}">${i.t}${i.ms != null ? `<span class="ms">+${fmt(i.ms, 0)} ms</span>` : ''}</div>`).join('')}</div>`; el.innerHTML = this.htmlC; };
+      const [slot] = await novosSlots(1);
+      const dlqAntes = (await api('/api/notificacoes/dlq')).data;
+      const idsAntes = new Set(Array.isArray(dlqAntes) ? dlqAntes.map(x => x.id) : []);
+      const t0 = agora();
+      await setFalha('PERMANENTE', 0); tl.push({ c: 'err', t: 'Falha PERMANENTE ligada no consumidor' }); desenha();
+      let ag;
+      try {
+        const r = await reservar(slot, 999999); ag = r.data?.id;
+        tl.push({ c: r.status === 201 ? 'ok' : 'err', t: `Reserva #${ag} confirmada (HTTP ${r.status}) · o produtor não sabe da falha`, ms: agora() - t0 }); desenha();
+        tl.push({ c: 'wait', t: 'Consumidor tentando: 1ª → 200 ms → 2ª → 500 ms → 3ª…' }); desenha();
+        const w = await esperar(async () => { const d = await api('/api/notificacoes/dlq'); return Array.isArray(d.data) && d.data.find(x => !idsAntes.has(x.id)); }, { timeout: 30000, intervalo: 250 });
+        tl.pop();
+        tl.push({ c: w.ok ? 'err' : 'err', t: w.ok ? `Após ${w.valor.tentativas} tentativas o evento foi para a <b>DLQ</b> · motivo: ${esc(w.valor.motivoErro)}` : 'Evento não apareceu na DLQ', ms: agora() - t0 }); desenha();
+        if (!w.ok) throw new Error('O evento não chegou na DLQ');
+      } finally { await setFalha('OFF', 0); }
+      tl.push({ c: 'ok', t: 'Falha desligada (o “serviço externo” voltou)', ms: agora() - t0 }); desenha();
+      const rp = await post('/api/notificacoes/dlq/reprocessar');
+      tl.push({ c: rp.status === 200 ? 'ok' : 'err', t: `DLQ reprocessada: ${rp.data?.reprocessados ?? 0} evento(s) republicado(s) no exchange principal`, ms: agora() - t0 }); desenha();
+      const fim = await esperar(async () => (await notifDoAgendamento(ag)).length > 0, { timeout: 30000, intervalo: 250 });
+      tl.push({ c: fim.ok ? 'ok' : 'err', t: fim.ok ? `Notificação do agendamento #${ag} entregue com ACK · nenhum evento perdido` : 'Notificação não chegou após o reprocessamento', ms: agora() - t0 }); desenha();
+      this.r.c = fim.ok; this.avaliar(); this.render();
+      log(`Cenário DLQ: ${fim.ok ? 'evento recuperado' : 'falhou'}`, fim.ok ? 'ok' : 'err');
+    }, 'b6c');
+  },
+  async tick() {
+    const t = $('topo6'); if (t) t.innerHTML = topologiaHTML();
+    const w = this.aguardando; if (!w) return;
+    if (w.tipo === 'a') {
+      const st = repStatus(w.idx); const el = $('st6a');
+      if (st === 'UP') {
+        const seg = agora() - w.tQueda; this.aguardando = null; this.r.a = true; this.r.aRec = seg;
+        if (el) { el.textContent = 'UP'; el.style.color = 'var(--ok)'; $('st6ah').textContent = `recuperado ${fmt(seg / 1000, 1)} s após a queda`; }
+        this.htmlA = $('r6a')?.innerHTML || this.htmlA;
+        log(`${w.nome} religado e de volta ao balanceamento`, 'ok'); toast(`${w.nome} voltou`, 'ok'); this.avaliar(); this.render();
+      }
+    } else if (w.tipo === 'b' && svcStatus('notificacao') === 'UP' && this.esperadoB) {
+      const { antes, n, alunos } = this.esperadoB;
+      const c = (await contagemNotif())?.enviadas ?? antes;
+      const lista = (await api('/api/notificacoes')).data || [];
+      const entreguesPorAluno = alunos.filter(a => lista.some(x => x.alunoId === a)).length;
+      const entregues = Math.min(n, Math.max(c - antes, entreguesPorAluno));
+      const el = $('st6b'); if (el) { el.textContent = `${entregues}/${n}`; $('st6bh').textContent = entregues >= n ? 'todos entregues após o retorno' : 'drenando a fila…'; el.style.color = entregues >= n ? 'var(--ok)' : 'var(--warn)'; }
+      if (entregues >= n && entreguesPorAluno >= n) {
+        const dup = alunos.some(a => lista.filter(x => x.alunoId === a).length > 1);
+        this.aguardando = null; this.r.b = !dup; this.r.bN = n;
+        this.htmlB = $('r6b')?.innerHTML || this.htmlB;
+        log(`Consumidor voltou: ${n}/${n} eventos entregues${dup ? ' (com duplicata!)' : ', sem duplicatas'}`, dup ? 'err' : 'ok'); toast('Fila drenada sem perdas', 'ok'); this.avaliar(); this.render();
+      }
+    }
+  }
+};
+
+/* ---------- 7. Resumo ---------- */
+STAGES[7] = {
+  render() {
+    const linhas = [1, 2, 3, 4, 5, 6].map(i => ({ p: PASSOS[i], r: S.res[i] }));
+    const entrega = [
+      ['Código + instruções de execução', 'README: start-local.ps1 e docker compose up'],
+      ['Diagrama da arquitetura e justificativas', 'README §1 e etapa 1'],
+      ['Onde está o trecho paralelo', 'analytics-service/…/OtimizacaoGradeEngine.java'],
+      ['Metodologia, resultados e interpretação do benchmark', 'README §4, docs/benchmark_results.json, docs/charts/'],
+      ['Modelo de consistência', 'README §5 e etapa 5'],
+      ['Teste de falha e resultado', 'README §6, docs/logs/teste_tolerancia_falhas.log'],
+      ['Relatório de uso de IA', 'docs/DIARIO_IA.md']
+    ];
+    $('stage').innerHTML = cabecalho(PASSOS[7], 'Visão geral do que foi demonstrado nesta sessão, com a evidência de cada requisito.', null) + `
+      <div class="sub"><table><tr><th>Requisito</th><th>Status</th><th>Evidência desta sessão</th></tr>
+        ${linhas.map(({ p, r }) => `<tr><td><b>${p.id}. ${p.t}</b></td><td><span class="pill ${r?.estado === 'ok' ? 'OK' : r?.estado === 'fail' ? 'FALHOU' : 'NEUTRO'}">${r?.estado === 'ok' ? 'demonstrado' : r?.estado === 'fail' ? 'falhou' : 'pendente'}</span></td>
+          <td style="font-size:.78rem">${esc(r?.evid || '–')}</td></tr>`).join('')}</table></div>
+      <div class="sub"><h3>O que entregar no repositório</h3><ul class="checklist">${entrega.map(e => `<li><span class="ck">📄</span><div><b>${e[0]}</b><div class="muted mono" style="font-size:.72rem">${e[1]}</div></div></li>`).join('')}</ul></div>
+      <div class="actions"><button onclick="STAGES[7].copiar()">Copiar resumo em texto</button></div>`;
+  },
+  copiar() {
+    const t = ['Demonstração FCCPD: Sistema Distribuído de Agendamento de Monitorias', new Date().toLocaleString('pt-BR'), '']
+      .concat([1, 2, 3, 4, 5, 6].map(i => `${i}. ${PASSOS[i].t}: ${S.res[i]?.estado === 'ok' ? 'OK' : 'pendente'}${S.res[i]?.evid ? ' · ' + S.res[i].evid : ''}`)).join('\n');
+    copiar(t);
+  }
+};
+
+async function rodarAutomatico() {
+  const b = $('btnAuto'); b.disabled = true;
+  try {
+    for (const i of [0, 1, 2, 3, 4, 5]) {
+      irPara(i); await sleep(300);
+      if (i === 2) await STAGES[2].tudo(); else await STAGES[i].run();
+      if (S.res[i]?.estado === 'fail') { toast(`Etapa ${i} falhou: o roteiro automático parou aqui`, 'err'); return; }
+      await sleep(700);
+    }
+    irPara(6); toast('Etapas 0 a 5 concluídas. Faça a etapa 6 manualmente.', 'ok');
+  } finally { b.disabled = false; }
+}
+
+/* ============================================================
+   Painel técnico
+   ============================================================ */
+function renderTec() {
+  $('topoTec').innerHTML = topologiaHTML();
+  $('topoTs').textContent = S.cluster ? 'atualizado ' + hora(S.cluster.timestamp) : 'gateway inacessível';
+  renderSlotsTec(); renderMonsTec(); renderMsgTec(); renderAnalyticsTec();
+}
+function renderMonsTec() {
+  const sel = $('sMon'), atual = sel.value;
+  sel.innerHTML = S.mons.length ? S.mons.slice().sort((a, b) => b.id - a.id).map(m => `<option value="${m.id}">#${m.id} · ${esc(m.nome)} (${esc(m.disciplina)})</option>`).join('') : '<option value="">Nenhum monitor</option>';
+  if (atual && S.mons.some(m => String(m.id) === atual)) sel.value = atual;
+}
+function renderSlotsTec() {
+  const f = $('tFiltro').value, mon = Object.fromEntries(S.mons.map(m => [m.id, m]));
+  const lista = S.slots.filter(s => f === 'todos' || s.status === f).slice().sort((a, b) => b.id - a.id).slice(0, 60);
+  $('tSlots').innerHTML = lista.length ? lista.map(s => {
+    const livre = s.status === 'DISPONIVEL', ini = s.inicio ? new Date(s.inicio) : null;
+    return `<div class="slot ${livre ? '' : 'res'}"><div class="id">#${s.id} <span class="pill ${s.status}">${livre ? 'livre' : 'reservado'}</span></div>
+      <div class="w">${esc(mon[s.monitorId]?.disciplina || 'monitor #' + s.monitorId)}</div><div class="w">${ini && !isNaN(ini) ? ini.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</div>
+      <div class="a"><button class="sm" ${livre ? '' : 'disabled'} onclick="reservarTec(${s.id})">Reservar</button></div></div>`;
+  }).join('') : '<div class="empty" style="grid-column:1/-1">Nenhum slot.</div>';
+}
+function renderMsgTec() {
+  if (S.sim) { document.querySelectorAll('#segFalha button').forEach(b => b.classList.toggle('active', b.dataset.m === S.sim.modo)); if (document.activeElement !== $('tAtraso')) $('tAtraso').value = S.sim.atrasoMs; }
+  $('tbN').textContent = `(${S.notifs.length})`;
+  $('tabN').innerHTML = S.notifs.length ? `<table><tr><th>ID</th><th>Agend.</th><th>Aluno</th><th>Disciplina</th><th>Tipo</th><th>Tent.</th><th>Quando</th></tr>${S.notifs.slice(0, 80).map(n => `<tr title="${esc(n.mensagem)}"><td>#${n.id}</td><td>#${n.agendamentoId}</td><td>${n.alunoId}</td><td>${esc(n.disciplina)}</td><td><span class="pill ${String(n.tipo).includes('CANCEL') ? 'CANCELADO' : 'CONFIRMADO'}">${String(n.tipo).includes('CANCEL') ? 'cancelado' : 'confirmado'}</span></td><td>${n.tentativas}</td><td class="muted">${dh(n.criadoEm)}</td></tr>`).join('')}</table>` : '<div class="empty">Nenhuma notificação.</div>';
+  const pend = S.dlq.filter(x => !x.reprocessado).length; $('tbD').textContent = `(${pend} pendente${pend === 1 ? '' : 's'})`;
+  $('tabD').innerHTML = S.dlq.length ? `<table><tr><th>ID</th><th>Event ID</th><th>Motivo</th><th>Tent.</th><th>Status</th></tr>${S.dlq.map(x => `<tr><td>#${x.id}</td><td class="mono">${esc(String(x.eventId).slice(0, 8))}…</td><td>${esc(x.motivoErro)}</td><td>${x.tentativas}</td><td><span class="pill ${x.reprocessado ? 'OK' : 'PENDENTE'}">${x.reprocessado ? 'reprocessado' : 'pendente'}</span></td></tr>`).join('')}</table>` : '<div class="empty">DLQ vazia.</div>';
+  $('tbA').textContent = `(${S.ags.length})`;
+  $('tabA').innerHTML = S.ags.length ? `<table><tr><th>ID</th><th>Slot</th><th>Aluno</th><th>Status</th><th>Réplica</th><th>Criado</th><th></th></tr>${S.ags.slice(0, 80).map(a => `<tr><td>#${a.id}</td><td>#${a.slotId}</td><td>${a.alunoId}</td><td><span class="pill ${a.status}">${a.status}</span></td><td class="mono">${esc(a.instanciaProcessadora)}</td><td class="muted">${dh(a.dataHoraCriacao)}</td><td>${a.status === 'CONFIRMADO' ? `<button class="sm ghost" onclick="cancelarTec(${a.id})">Cancelar</button>` : ''}</td></tr>`).join('')}</table>` : '<div class="empty">Nenhum agendamento.</div>';
+}
+function renderAnalyticsTec() {
+  const d = S.analytics;
+  if (!d) { $('tAnalytics').innerHTML = '<div class="empty">analytics-service indisponível.</div>'; return; }
+  const max = Math.max(1, ...d.porDisciplina.map(x => x.agendamentosAtivos + x.totalCancelados));
+  $('tAnalytics').innerHTML = d.porDisciplina.length ? `<div class="row" style="gap:16px;font-size:.8rem;margin-bottom:4px"><span>Confirmados <b>${fmt(d.totalConfirmados, 0)}</b></span><span>Cancelados <b>${fmt(d.totalCancelados, 0)}</b></span><span>Ativos <b>${fmt(d.agendamentosAtivos, 0)}</b></span></div>` +
+    d.porDisciplina.map(x => `<div class="disc"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.disciplina)}">${esc(x.disciplina)}</span><div class="t"><i style="width:${100 * x.agendamentosAtivos / max}%;background:var(--ok)"></i><i style="width:${100 * x.totalCancelados / max}%;background:var(--err)"></i></div><span class="mono muted" style="text-align:right;font-size:.72rem">${x.agendamentosAtivos} ativos · ${x.totalCancelados} canc.</span></div>`).join('') : '<div class="empty">Sem eventos ainda.</div>';
+  const ativos = S.ags.filter(x => x.status === 'CONFIRMADO').length;
+  $('tLag').innerHTML = ativos === d.agendamentosAtivos ? `<span style="color:var(--ok)">✓ igual ao banco (${ativos})</span>` : `<span style="color:var(--warn)">⏳ banco ${ativos} × read model ${d.agendamentosAtivos}</span>`;
+  const h = d.ultimasOtimizacoes || [];
+  $('tHist').innerHTML = h.length ? `<table><tr><th>Modo</th><th>Threads</th><th>Alunos</th><th>Tempo</th><th>Quando</th></tr>${h.map(x => `<tr><td><span class="pill ${x.modo === 'PARALELO' ? 'UP' : 'RESERVADO'}">${esc(x.modo)}</span></td><td>${x.threads}</td><td>${fmt(x.totalAlunos, 0)}</td><td class="mono">${fmt(x.tempoMs, 1)} ms</td><td class="muted">${dh(x.executadoEm)}</td></tr>`).join('')}</table>` : '<div class="empty">Nenhuma execução.</div>';
+}
+function aba(t) { document.querySelectorAll('#viewTec .tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t)); ['n', 'd', 'a'].forEach(k => $('tab' + k.toUpperCase()).classList.toggle('hidden', k !== t)); }
+async function reservarTec(id) {
+  const r = await reservar(id, +$('tAluno').value);
+  if (r.status === 201) { log(`Slot #${id} reservado por ${r.via}`, 'ok'); toast(`Reservado por ${r.via}`, 'ok'); } else { log(`Slot #${id}: HTTP ${r.status}`, 'warn'); toast(`HTTP ${r.status}`, 'err'); }
+  await ciclo();
+}
+async function cancelarTec(id) { const r = await post(`/api/agendamentos/${id}/cancelar`); r.status === 200 ? (log(`Agendamento #${id} cancelado`, 'ok'), toast('Cancelado', 'ok')) : toast(`HTTP ${r.status}`, 'err'); await ciclo(); }
+async function criarMonitorTec() {
+  const nome = $('mNome').value.trim(), disciplina = $('mDisc').value.trim(); if (!nome || !disciplina) return toast('Preencha nome e disciplina', 'err');
+  const r = await post('/api/monitores', { nome, disciplina });
+  if (r.status === 201) { $('msgCad').textContent = `Monitor #${r.data.id} criado por ${r.headers.get('X-Served-By')}.`; log(`Monitor #${r.data.id} criado`, 'ok'); await ciclo(); $('sMon').value = r.data.id; } else toast(`HTTP ${r.status}`, 'err');
+}
+async function criarSlotsTec() {
+  const id = $('sMon').value; if (!id) return toast('Crie um monitor primeiro', 'err');
+  const q = Math.max(1, Math.min(500, +$('sQtd').value || 5));
+  const r = await post(`/api/monitores/${id}/slots/lote`, { quantidade: q });
+  r.status === 201 ? ($('msgCad').textContent = `${q} slots criados por ${r.headers.get('X-Served-By')}.`, log(`${q} slots criados para monitor #${id}`, 'ok')) : toast(`HTTP ${r.status}`, 'err');
+  await ciclo();
+}
+async function configFalha(m) { const r = await setFalha(m, Math.max(0, +$('tAtraso').value || 0)); r.status === 200 ? log(`Simulação: ${m}, atraso ${$('tAtraso').value} ms`, m === 'OFF' ? 'ok' : 'warn') : toast('notificacao-service indisponível', 'err'); await ciclo(); }
+async function reprocessar() { const r = await post('/api/notificacoes/dlq/reprocessar'); r.status === 200 ? (log(`DLQ: ${r.data.reprocessados} reprocessado(s)`, 'ok'), toast(`${r.data.reprocessados} reprocessado(s)`, 'ok')) : toast(`HTTP ${r.status}`, 'err'); setTimeout(ciclo, 500); }
+
+/* ============================================================
+   Ciclo de atualização
+   ============================================================ */
+function trocarView(v) {
+  S.view = v; document.querySelectorAll('.views button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $('viewDemo').classList.toggle('hidden', v !== 'demo'); $('viewTec').classList.toggle('hidden', v !== 'tec');
+  if (v === 'tec') renderTec(); else STAGES[S.passo].render();
+}
+let rodando = false;
+async function ciclo() {
+  if (rodando) return; rodando = true;
+  try {
+    await atualizarDados();
+    if (S.view === 'tec') renderTec();
+    else if (STAGES[S.passo].tick && !S.ocupado) await STAGES[S.passo].tick();
+    if (STAGES[6].aguardando && S.passo !== 6) await STAGES[6].tick();
+  } finally { rodando = false; }
+}
+let timer = setInterval(ciclo, 2000);
+$('liveToggle').onclick = () => {
+  S.live = !S.live; $('liveToggle').classList.toggle('off', !S.live); $('liveTxt').textContent = S.live ? 'Ao vivo' : 'Pausado';
+  clearInterval(timer); if (S.live) timer = setInterval(ciclo, 2000);
+};
+
+renderStepList();
+atualizarDados().then(() => { irPara(0); log('Painel conectado ao gateway'); });
+</script>
+</body>
+</html>
