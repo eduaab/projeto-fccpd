@@ -1,0 +1,3 @@
+app:
+  amqp:
+    transacted: false
