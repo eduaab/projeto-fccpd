@@ -1,0 +1,192 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: monitoria-postgres
+    environment:
+      POSTGRES_DB: monitoria_db
+      POSTGRES_USER: monitoria
+      POSTGRES_PASSWORD: monitoria_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monitoria -d monitoria_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - monitoria-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: monitoria-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbit_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - monitoria-net
+
+  agendamento-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: agendamento-service
+    container_name: monitoria-agendamento-1
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8081
+      APP_INSTANCE_ID: agendamento-1
+      DB_URL: jdbc:postgresql://postgres:5432/monitoria_db
+      DB_USER: monitoria
+      DB_PASSWORD: monitoria_pass
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - monitoria-net
+
+  agendamento-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: agendamento-service
+    container_name: monitoria-agendamento-2
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8082
+      APP_INSTANCE_ID: agendamento-2
+      DB_URL: jdbc:postgresql://postgres:5432/monitoria_db
+      DB_USER: monitoria
+      DB_PASSWORD: monitoria_pass
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health | grep -q UP"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - monitoria-net
+
+  notificacao-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: notificacao-service
+    container_name: monitoria-notificacao
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8083
+      DB_URL: jdbc:postgresql://postgres:5432/monitoria_db
+      DB_USER: monitoria
+      DB_PASSWORD: monitoria_pass
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health | grep -q UP"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - monitoria-net
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: analytics-service
+    container_name: monitoria-analytics
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8084
+      DB_URL: jdbc:postgresql://postgres:5432/monitoria_db
+      DB_USER: monitoria
+      DB_PASSWORD: monitoria_pass
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health | grep -q UP"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - monitoria-net
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: api-gateway
+    container_name: monitoria-gateway
+    environment:
+      SERVER_PORT: 8080
+      AGENDAMENTO_UPSTREAMS: http://agendamento-1:8081,http://agendamento-2:8082
+      NOTIFICACAO_UPSTREAM: http://notificacao-service:8083
+      ANALYTICS_UPSTREAM: http://analytics-service:8084
+    ports:
+      - "8080:8080"
+    depends_on:
+      agendamento-1:
+        condition: service_healthy
+      agendamento-2:
+        condition: service_healthy
+      notificacao-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+    networks:
+      - monitoria-net
+
+volumes:
+  pg_data:
+  rabbit_data:
+
+networks:
+  monitoria-net:
+    driver: bridge
