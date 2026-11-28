@@ -1,0 +1,54 @@
+[2026-11-28 14:18:35.363] ==========================================================================
+[2026-11-28 14:18:35.363] TESTE DE TOLERÂNCIA A FALHAS AO VIVO - SISTEMA DISTRIBUÍDO DE MONITORIAS
+[2026-11-28 14:18:35.363] ==========================================================================
+[2026-11-28 14:18:35.363] 
+--- CENÁRIO 1: Queda abrupta de agendamento-1 durante carga de agendamentos ---
+[2026-11-28 14:18:35.511] Req #01 -> HTTP 201 | X-Served-By=agendamento-1 | X-Gateway-Failover=false
+[2026-11-28 14:18:35.549] Req #02 -> HTTP 201 | X-Served-By=agendamento-2 | X-Gateway-Failover=false
+[2026-11-28 14:18:35.889] Req #08 -> HTTP 201 | X-Served-By=agendamento-2 | X-Gateway-Failover=false
+[2026-11-28 14:18:35.889] [FALHA INJETADA] Derrubando agendamento-1 abruptamente (PID=17744)!
+[2026-11-28 14:18:36.466] Req #09 -> HTTP 201 | X-Served-By=agendamento-2 | X-Gateway-Failover=true
+[2026-11-28 14:18:36.524] Req #10 -> HTTP 201 | X-Served-By=agendamento-2 | X-Gateway-Failover=false
+[2026-11-28 14:18:36.768] Req #15 -> HTTP 201 | X-Served-By=agendamento-2 | X-Gateway-Failover=false
+[2026-11-28 14:18:37.411] Req #30 -> HTTP 201 | X-Served-By=agendamento-2 | X-Gateway-Failover=false
+[2026-11-28 14:18:37.443] Estado do cluster com agendamento-1 derrubado: [{"falhas": 1, "url": "http://127.0.0.1:8081", "status": "DOWN", "requestsAtendidas": 59, "ultimoCheck": "2026-11-28T17:18:36.958616100Z"}, {"falhas": 0, "url": "http://127.0.0.1:8082", "status": "UP", "requestsAtendidas": 81, "ultimoCheck": "2026-11-28T17:18:36.972603600Z"}]
+[2026-11-28 14:18:37.443] Recuperando agendamento-1...
+[2026-11-28 14:18:53.709] agendamento-1 recuperado (novo PID=20944). Cluster após recuperação: [{"falhas": 1, "url": "http://127.0.0.1:8081", "status": "UP", "requestsAtendidas": 59, "ultimoCheck": "2026-11-28T17:18:52.270735900Z"}, {"falhas": 0, "url": "http://127.0.0.1:8082", "status": "UP", "requestsAtendidas": 81, "ultimoCheck": "2026-11-28T17:18:52.275729400Z"}]
+[2026-11-28 14:18:53.709] ✅ CENÁRIO 1 OK: 30/30 agendamentos atendidos sem erro! Distribuição={'agendamento-1': 4, 'agendamento-2': 26}, failovers=1
+[2026-11-28 14:18:53.709] 
+--- CENÁRIO 2: Queda de notificacao-service + fila durável sem perda de mensagens ---
+[2026-11-28 14:18:53.744] Notificações enviadas antes da queda: 34
+[2026-11-28 14:18:53.744] [FALHA INJETADA] Derrubando notificacao-service (PID=21800)!
+[2026-11-28 14:18:55.854] 15 agendamentos concluídos (HTTP 201) mesmo com notificacao-service FORA DO AR (desacoplamento comprovado).
+[2026-11-28 14:18:57.449] Eventos pendentes no Outbox após envio ao broker durável: 0
+[2026-11-28 14:18:57.449] Religando notificacao-service...
+[2026-11-28 14:19:10.459] notificacao-service religado (novo PID=23336). Aguardando drenagem da fila durável...
+[2026-11-28 14:19:11.708] Notificações enviadas após recuperação: 49 (esperado >= 49)
+[2026-11-28 14:19:11.708] ✅ CENÁRIO 2 OK: Todas as 15 mensagens persistidas na fila durável foram entregues sem perda nem duplicação!
+[2026-11-28 14:19:11.708] 
+--- CENÁRIO 3: Retry exponencial (3x) -> DLQ -> Reprocessamento manual ---
+[2026-11-28 14:19:11.892] Agendamento 49 criado com modo=PERMANENTE ativo no consumidor; aguardando 3 retries (200ms+500ms+1000ms)...
+[2026-11-28 14:19:12.753] Evento capturado na DLQ: id=1, eventId=b9edac0b-c52d-4662-bddb-4222a98f495f, tentativas=3, motivo=Falha PERMANENTE simulada no serviço de notificação.
+[2026-11-28 14:19:12.819] Reprocessamento da DLQ acionado: {'reprocessados': 1, 'modoFalhaAtual': 'OFF'}
+[2026-11-28 14:19:13.261] ✅ CENÁRIO 3 OK: Retry exponencial + DLQ + Reprocessamento sem perda de evento!
+[2026-11-28 14:19:13.261] 
+--- Trechos reais dos logs dos serviços (api-gateway & notificacao-service) ---
+[2026-11-28 14:19:13.261] [api-gateway.out.log - últimos eventos de failover/health]
+[2026-11-28 14:19:13.264]   2026-11-28T14:18:36.425-03:00  WARN 11944 --- [api-gateway] [cat-handler-241] b.c.c.f.m.g.GatewayProxyController       : [GATEWAY-FAILOVER] Falha ao chamar http://127.0.0.1:8081 (/slots/12/agendar): ConnectException: null -> redirecionando para próxima réplica
+[2026-11-28 14:19:13.264]   2026-11-28T14:18:52.270-03:00  INFO 11944 --- [api-gateway] [   scheduling-1] b.c.c.f.m.g.UpstreamHealthRegistry       : [HEALTH] Réplica recuperada e marcada como UP: http://127.0.0.1:8081
+[2026-11-28 14:19:13.264] [notificacao-service.out.log - últimos eventos de retry/DLQ/ACK]
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.456-03:00  INFO 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [NOTIFICACAO] ACK enviado: eventId=135ec2b4-4e5d-4aea-85f5-cedf4de5f8d8, agendamentoId=42, alunoId=30009, tentativa=1
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.477-03:00  INFO 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [NOTIFICACAO] ACK enviado: eventId=aefdf665-917d-4c9f-a610-bf289334ca0a, agendamentoId=43, alunoId=30010, tentativa=1
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.499-03:00  INFO 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [NOTIFICACAO] ACK enviado: eventId=be568358-cd35-4ede-8bb9-7327bfaf1974, agendamentoId=44, alunoId=30011, tentativa=1
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.527-03:00  INFO 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [NOTIFICACAO] ACK enviado: eventId=0c38e514-fd83-48fb-88e5-2904bfdd448e, agendamentoId=45, alunoId=30012, tentativa=1
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.557-03:00  INFO 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [NOTIFICACAO] ACK enviado: eventId=ae7a7f93-869c-41b9-9d29-e3169e3130d6, agendamentoId=46, alunoId=30013, tentativa=1
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.590-03:00  INFO 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [NOTIFICACAO] ACK enviado: eventId=a71c9351-f1bc-4964-a31b-08882c5c29bd, agendamentoId=47, alunoId=30014, tentativa=1
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.611-03:00  INFO 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [NOTIFICACAO] ACK enviado: eventId=9901b401-1dee-4420-8c17-b82126e3db9b, agendamentoId=48, alunoId=30015, tentativa=1
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.738-03:00  INFO 23336 --- [notificacao-service] [omcat-handler-5] b.c.c.f.m.n.c.NotificacaoController      : [SIMULACAO] Configurado modo=PERMANENTE, atrasoMs=0
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:11.925-03:00  WARN 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [RETRY 1/3] Falha ao processar notificação eventId=b9edac0b-c52d-4662-bddb-4222a98f495f: Falha PERMANENTE simulada no serviço de notificação.
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:12.127-03:00  WARN 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [RETRY 2/3] Falha ao processar notificação eventId=b9edac0b-c52d-4662-bddb-4222a98f495f: Falha PERMANENTE simulada no serviço de notificação.
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:12.628-03:00  WARN 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [RETRY 3/3] Falha ao processar notificação eventId=b9edac0b-c52d-4662-bddb-4222a98f495f: Falha PERMANENTE simulada no serviço de notificação.
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:12.658-03:00 ERROR 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [DLQ] Evento enviado para monitoria.notificacoes.dlq após 3 tentativas: eventId=b9edac0b-c52d-4662-bddb-4222a98f495f, motivo=Falha PERMANENTE simulada no serviço de notificação.
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:12.760-03:00  INFO 23336 --- [notificacao-service] [mcat-handler-12] b.c.c.f.m.n.c.NotificacaoController      : [SIMULACAO] Configurado modo=OFF, atrasoMs=0
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:12.797-03:00  INFO 23336 --- [notificacao-service] [mcat-handler-13] b.c.c.f.m.n.c.NotificacaoController      : [DLQ-REPROCESS] Evento republicado da DLQ: eventId=b9edac0b-c52d-4662-bddb-4222a98f495f
+[2026-11-28 14:19:13.265]   2026-11-28T14:19:12.831-03:00  INFO 23336 --- [notificacao-service] [ntContainer#0-1] b.c.c.f.m.n.service.NotificacaoConsumer  : [NOTIFICACAO] ACK enviado: eventId=b9edac0b-c52d-4662-bddb-4222a98f495f, agendamentoId=49, alunoId=999999, tentativa=1

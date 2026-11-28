@@ -1,0 +1,29 @@
+[2026-11-28 14:18:31.344] === TESTE DE CONSISTÊNCIA FORTE SOB CONCORRÊNCIA DISTRIBUÍDA (100 REQUISIÇÕES SIMULTÂNEAS) ===
+[2026-11-28 14:18:31.510] Cenário criado: monitorId=2, slotId=3
+[2026-11-28 14:18:32.699] 
+--- Primeiros 15 eventos em ordem de resposta ---
+[2026-11-28 14:18:32.699] t= 348.29 ms | aluno=10007 | réplica=agendamento-1  | CONFIRMADO (201)
+[2026-11-28 14:18:32.699] t= 394.23 ms | aluno=10067 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 396.00 ms | aluno=10082 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 632.74 ms | aluno=10002 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 633.92 ms | aluno=10001 | réplica=agendamento-1  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 706.96 ms | aluno=10100 | réplica=agendamento-1  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 709.34 ms | aluno=10074 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 710.99 ms | aluno=10077 | réplica=agendamento-1  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 713.68 ms | aluno=10079 | réplica=agendamento-1  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 749.77 ms | aluno=10011 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 750.42 ms | aluno=10016 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 752.77 ms | aluno=10073 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 753.58 ms | aluno=10075 | réplica=agendamento-1  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 754.88 ms | aluno=10064 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] t= 756.65 ms | aluno=10061 | réplica=agendamento-2  | CONFLITO (409)
+[2026-11-28 14:18:32.699] 
+--- Resumo do Teste de Concorrência ---
+[2026-11-28 14:18:32.699] Total de requisições simultâneas : 100
+[2026-11-28 14:18:32.699] 201 Created (sucesso)            : 1
+[2026-11-28 14:18:32.699] 409 Conflict (rejeitado)         : 99
+[2026-11-28 14:18:32.699] Outros status                    : 0
+[2026-11-28 14:18:32.699] Distribuição entre réplicas      : {'agendamento-1': 50, 'agendamento-2': 50}
+[2026-11-28 14:18:32.699] Vencedor único: alunoId=10007, atendido por agendamento-1
+[2026-11-28 14:18:34.804] Verificação pós-evento: 1 agendamento ativo (id=3) e 1 notificação gerada (id=4).
+[2026-11-28 14:18:34.805] ✅ CONSISTÊNCIA FORTE VALIDADA: ZERO DOUBLE BOOKING SOB CONCORRÊNCIA DISTRIBUÍDA!

@@ -1,0 +1,269 @@
+{
+  "executadoEm": "2026-11-28T14:20:19.354620",
+  "ambiente": {
+    "cpu": "AMD Ryzen 5 2600 (6 núcleos físicos / 12 threads lógicas)",
+    "ramGb": 16,
+    "java": "OpenJDK 21.0.8 (Zulu 21)",
+    "postgres": "PostgreSQL 18",
+    "broker": "AMQP 0-9-1 (Apache Qpid Broker-J 9.2.1 Derby Store)"
+  },
+  "paralelismo": {
+    "parametros": {
+      "totalAlunos": 8000,
+      "totalSlots": 400,
+      "iteracoesHash": 800,
+      "seed": 42,
+      "repeticoes": 5
+    },
+    "checksumGlobalVerificado": "71b0b75a375405261d0763e64f44010192bd9307b9570c28434aeca2a8abcd9e",
+    "series": [
+      {
+        "threads": 1,
+        "modo": "SEQUENCIAL",
+        "repeticoes": 5,
+        "temposMs": [
+          910.09,
+          931.45,
+          882.33,
+          858.62,
+          891.11
+        ],
+        "mediaMs": 894.72,
+        "medianaMs": 891.11,
+        "desvioPadraoMs": 27.64,
+        "minMs": 858.62,
+        "maxMs": 931.45,
+        "faseParalelaMediaMs": 891.95,
+        "faseSerialMediaMs": 2.21,
+        "throughputMedioAlunosSeg": 8948.16,
+        "speedup": 1.0,
+        "eficienciaPercentual": 100.0,
+        "checksumGlobal": "71b0b75a375405261d0763e64f44010192bd9307b9570c28434aeca2a8abcd9e"
+      },
+      {
+        "threads": 2,
+        "modo": "PARALELO",
+        "repeticoes": 5,
+        "temposMs": [
+          488.73,
+          506.13,
+          525.0,
+          514.02,
+          502.16
+        ],
+        "mediaMs": 507.21,
+        "medianaMs": 506.13,
+        "desvioPadraoMs": 13.52,
+        "minMs": 488.73,
+        "maxMs": 525.0,
+        "faseParalelaMediaMs": 505.49,
+        "faseSerialMediaMs": 1.25,
+        "throughputMedioAlunosSeg": 15781.57,
+        "speedup": 1.76,
+        "eficienciaPercentual": 88.2,
+        "checksumGlobal": "71b0b75a375405261d0763e64f44010192bd9307b9570c28434aeca2a8abcd9e"
+      },
+      {
+        "threads": 4,
+        "modo": "PARALELO",
+        "repeticoes": 5,
+        "temposMs": [
+          261.29,
+          266.42,
+          307.97,
+          301.87,
+          261.81
+        ],
+        "mediaMs": 279.87,
+        "medianaMs": 266.42,
+        "desvioPadraoMs": 23.05,
+        "minMs": 261.29,
+        "maxMs": 307.97,
+        "faseParalelaMediaMs": 277.58,
+        "faseSerialMediaMs": 1.76,
+        "throughputMedioAlunosSeg": 28735.83,
+        "speedup": 3.2,
+        "eficienciaPercentual": 79.92,
+        "checksumGlobal": "71b0b75a375405261d0763e64f44010192bd9307b9570c28434aeca2a8abcd9e"
+      },
+      {
+        "threads": 6,
+        "modo": "PARALELO",
+        "repeticoes": 5,
+        "temposMs": [
+          202.95,
+          203.04,
+          217.09,
+          215.64,
+          199.48
+        ],
+        "mediaMs": 207.64,
+        "medianaMs": 203.04,
+        "desvioPadraoMs": 8.11,
+        "minMs": 199.48,
+        "maxMs": 217.09,
+        "faseParalelaMediaMs": 206.13,
+        "faseSerialMediaMs": 1.08,
+        "throughputMedioAlunosSeg": 38575.11,
+        "speedup": 4.31,
+        "eficienciaPercentual": 71.82,
+        "checksumGlobal": "71b0b75a375405261d0763e64f44010192bd9307b9570c28434aeca2a8abcd9e"
+      },
+      {
+        "threads": 8,
+        "modo": "PARALELO",
+        "repeticoes": 5,
+        "temposMs": [
+          201.22,
+          256.36,
+          208.61,
+          201.86,
+          179.6
+        ],
+        "mediaMs": 209.53,
+        "medianaMs": 201.86,
+        "desvioPadraoMs": 28.36,
+        "minMs": 179.6,
+        "maxMs": 256.36,
+        "faseParalelaMediaMs": 208.17,
+        "faseSerialMediaMs": 0.82,
+        "throughputMedioAlunosSeg": 38697.67,
+        "speedup": 4.27,
+        "eficienciaPercentual": 53.38,
+        "checksumGlobal": "71b0b75a375405261d0763e64f44010192bd9307b9570c28434aeca2a8abcd9e"
+      },
+      {
+        "threads": 12,
+        "modo": "PARALELO",
+        "repeticoes": 5,
+        "temposMs": [
+          223.85,
+          227.25,
+          228.03,
+          218.87,
+          227.69
+        ],
+        "mediaMs": 225.14,
+        "medianaMs": 227.25,
+        "desvioPadraoMs": 3.88,
+        "minMs": 218.87,
+        "maxMs": 228.03,
+        "faseParalelaMediaMs": 223.59,
+        "faseSerialMediaMs": 1.15,
+        "throughputMedioAlunosSeg": 35542.58,
+        "speedup": 3.97,
+        "eficienciaPercentual": 33.12,
+        "checksumGlobal": "71b0b75a375405261d0763e64f44010192bd9307b9570c28434aeca2a8abcd9e"
+      },
+      {
+        "threads": 16,
+        "modo": "PARALELO",
+        "repeticoes": 5,
+        "temposMs": [
+          173.74,
+          199.86,
+          179.05,
+          215.41,
+          193.16
+        ],
+        "mediaMs": 192.24,
+        "medianaMs": 193.16,
+        "desvioPadraoMs": 16.67,
+        "minMs": 173.74,
+        "maxMs": 215.41,
+        "faseParalelaMediaMs": 190.92,
+        "faseSerialMediaMs": 0.99,
+        "throughputMedioAlunosSeg": 41861.44,
+        "speedup": 4.65,
+        "eficienciaPercentual": 29.09,
+        "checksumGlobal": "71b0b75a375405261d0763e64f44010192bd9307b9570c28434aeca2a8abcd9e"
+      }
+    ]
+  },
+  "httpDistribuido": {
+    "umaReplicaDireta": [
+      {
+        "concorrencia": 10,
+        "reqsPorRodada": 100,
+        "repeticoes": 3,
+        "throughputMedioReqSeg": 70.39,
+        "p50Ms": 109.59,
+        "p95Ms": 254.63,
+        "p99Ms": 316.84
+      },
+      {
+        "concorrencia": 25,
+        "reqsPorRodada": 100,
+        "repeticoes": 3,
+        "throughputMedioReqSeg": 77.78,
+        "p50Ms": 107.21,
+        "p95Ms": 474.54,
+        "p99Ms": 512.76
+      },
+      {
+        "concorrencia": 50,
+        "reqsPorRodada": 100,
+        "repeticoes": 3,
+        "throughputMedioReqSeg": 89.26,
+        "p50Ms": 129.43,
+        "p95Ms": 238.68,
+        "p99Ms": 340.28
+      },
+      {
+        "concorrencia": 100,
+        "reqsPorRodada": 100,
+        "repeticoes": 3,
+        "throughputMedioReqSeg": 144.32,
+        "p50Ms": 125.7,
+        "p95Ms": 277.26,
+        "p99Ms": 319.23
+      }
+    ],
+    "duasReplicasViaGateway": [
+      {
+        "concorrencia": 10,
+        "reqsPorRodada": 100,
+        "repeticoes": 3,
+        "throughputMedioReqSeg": 59.54,
+        "p50Ms": 128.9,
+        "p95Ms": 253.43,
+        "p99Ms": 444.58
+      },
+      {
+        "concorrencia": 25,
+        "reqsPorRodada": 100,
+        "repeticoes": 3,
+        "throughputMedioReqSeg": 67.01,
+        "p50Ms": 131.02,
+        "p95Ms": 305.07,
+        "p99Ms": 346.5
+      },
+      {
+        "concorrencia": 50,
+        "reqsPorRodada": 100,
+        "repeticoes": 3,
+        "throughputMedioReqSeg": 85.84,
+        "p50Ms": 119.86,
+        "p95Ms": 286.88,
+        "p99Ms": 318.07
+      },
+      {
+        "concorrencia": 100,
+        "reqsPorRodada": 100,
+        "repeticoes": 3,
+        "throughputMedioReqSeg": 102.41,
+        "p50Ms": 141.69,
+        "p95Ms": 274.6,
+        "p99Ms": 314.82
+      }
+    ],
+    "hotSlotContention100": {
+      "concorrencia": 100,
+      "repeticoes": 3,
+      "throughputMedioReqSeg": 122.29,
+      "p50Ms": 331.0,
+      "p95Ms": 639.88,
+      "p99Ms": 663.25
+    }
+  }
+}
